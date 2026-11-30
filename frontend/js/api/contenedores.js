@@ -26,6 +26,11 @@ export async function listarContenedores() {
     return resultado.registros || [];
 }
 
+export async function obtenerResumenOperador() {
+    const response = await fetch(`${API_URL}/resumen-operador`);
+    return await procesarRespuesta(response);
+}
+
 export async function buscarContenedor(id) {
     const registros = await listarContenedores();
 
@@ -41,6 +46,23 @@ export async function registrarContenedor(datos) {
         body: JSON.stringify(datos)
     });
     const resultado = await procesarRespuesta(response);
+    return resultado.registro;
+}
+
+export async function editarContenedor(id, datos) {
+    const response = await fetch(
+        `${API_URL}/${encodeURIComponent(id)}`,
+        {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(datos)
+        }
+    );
+
+    const resultado = await procesarRespuesta(response);
+
     return resultado.registro;
 }
 

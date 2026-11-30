@@ -1,4 +1,3 @@
-
 import os
 import time
 import uuid
@@ -8,12 +7,19 @@ import cloudinary.uploader
 import requests
 
 from urllib.parse import urlparse
+import unicodedata
+
 from flask import Blueprint, jsonify, request, Response
 from sqlalchemy import desc, func
+from sqlalchemy.orm import selectinload
 
 from backend.database import db
-from backend.models import Contenedor, Fotografia
-
+from backend.models import (
+    Contenedor,
+    Fotografia,
+    HistorialModificacion,
+    ahora_utc
+)
 
 contenedores_bp = Blueprint("contenedores", __name__)
 
@@ -76,11 +82,9 @@ def subir_fotografia(foto, contenedor_id, categoria, orden=0):
         orden=orden
     )
 
-
 # ============================================================
 # SERIALIZAR CONTENEDOR
 # ============================================================
-
 def serializar_contenedor(contenedor):
     registro = {
         "id": contenedor.id,
@@ -97,6 +101,10 @@ def serializar_contenedor(contenedor):
         "fechaRegistro": (
             contenedor.fecha_registro.isoformat()
             if contenedor.fecha_registro else None
+        ),
+        "ultimaModificacion": (
+            contenedor.ultima_modificacion.isoformat()
+            if contenedor.ultima_modificacion else None
         )
     }
 
@@ -150,6 +158,7 @@ def listar_contenedores():
     try:
         registros = (
             Contenedor.query
+            .options(selectinload(Contenedor.fotografias))
             .order_by(desc(Contenedor.fecha_registro))
             .all()
         )
@@ -175,6 +184,86 @@ def listar_contenedores():
             "error": "No fue posible consultar el inventario."
         }), 500
 
+
+# ============================================================
+# RESUMEN LIGERO PARA DASHBOARD DEL OPERADOR
+# ============================================================
+
+@contenedores_bp.route(
+    "/api/contenedores/resumen-operador",
+    methods=["GET"]
+)
+def resumen_operador():
+    try:
+        # Contar contenedores sin cargar sus registros completos.
+        total_contenedores = (
+            db.session.query(func.count(Contenedor.id)).scalar() or 0
+        )
+
+        # Contar fotografías sin descargar sus URL.
+        total_fotografias = (
+            db.session.query(func.count(Fotografia.id)).scalar() or 0
+        )
+
+        # Consultar solamente los cinco registros más recientes.
+        recientes = (
+            db.session.query(
+                Contenedor.id,
+                Contenedor.numero,
+                Contenedor.carrier,
+                Contenedor.estado,
+                Contenedor.ubicacion,
+                Contenedor.spot,
+                Contenedor.fecha,
+                Contenedor.hora
+            )
+            .order_by(desc(Contenedor.fecha_registro))
+            .limit(5)
+            .all()
+        )
+
+        registros_recientes = [
+            {
+                "id": registro.id,
+                "numero": registro.numero,
+                "carrier": registro.carrier,
+                "estado": registro.estado,
+                "ubicacion": registro.ubicacion,
+                "spot": registro.spot,
+                "fecha": registro.fecha,
+                "hora": registro.hora
+            }
+            for registro in recientes
+        ]
+
+        ultimo_registro = (
+            {
+                "fecha": registros_recientes[0]["fecha"],
+                "hora": registros_recientes[0]["hora"]
+            }
+            if registros_recientes else None
+        )
+
+        return jsonify({
+            "ok": True,
+            "totalContenedores": total_contenedores,
+            "totalFotografias": total_fotografias,
+            "ultimoRegistro": ultimo_registro,
+            "registrosRecientes": registros_recientes
+        })
+
+    except Exception as error:
+        db.session.rollback()
+
+        print(
+            f"Error al consultar resumen del operador: {error}",
+            flush=True
+        )
+
+        return jsonify({
+            "ok": False,
+            "error": "No fue posible consultar el resumen del inventario."
+        }), 500
 
 # ============================================================
 # VERIFICAR DUPLICADO POR NÚMERO + CARRIER
@@ -442,6 +531,472 @@ def registrar_contenedor():
             )
         }), 500
 
+
+# ============================================================
+# EDITAR CONTENEDOR
+# ============================================================
+
+@contenedores_bp.route(
+    "/api/contenedores/<string:contenedor_id>",
+    methods=["PUT"]
+)
+def editar_contenedor(contenedor_id):
+    subidas = []
+    commit_realizado = False
+
+    try:
+        datos = request.get_json(silent=True)
+
+        if not isinstance(datos, dict):
+            return jsonify({
+                "ok": False,
+                "error": "Los datos de edición no son válidos."
+            }), 400
+
+        registro = db.session.get(
+            Contenedor,
+            contenedor_id
+        )
+
+        if not registro:
+            return jsonify({
+                "ok": False,
+                "error": "El contenedor no existe."
+            }), 404
+
+        # Identificar el perfil declarado por el frontend.
+        perfil_actor = str(
+            datos.get("perfilActor") or ""
+        ).strip()
+
+        actor_nombre = str(
+            datos.get("actorNombre") or ""
+        ).strip() or None
+
+        if perfil_actor not in ("Operador", "Administrador"):
+            return jsonify({
+                "ok": False,
+                "error": "El perfil que realiza la modificación no es válido."
+            }), 400
+
+        # El número, operador y fecha original nunca se modifican.
+        carrier = str(
+            datos.get("carrier") or ""
+        ).strip().upper()
+
+        estado = str(
+            datos.get("estado") or ""
+        ).strip()
+
+        if not carrier:
+            return jsonify({
+                "ok": False,
+                "error": "El Carrier es obligatorio."
+            }), 400
+
+        if not estado:
+            return jsonify({
+                "ok": False,
+                "error": "El Status es obligatorio."
+            }), 400
+
+                # Validar Status permitido.
+        estados_permitidos = {
+            "vacio": "Vacío",
+            "cargado prod": "Cargado Prod",
+            "equipo vacio": "Equipo vacío",
+            "danado": "Dañado"
+        }
+
+        estado_normalizado = unicodedata.normalize(
+            "NFD",
+            estado
+        )
+
+        estado_normalizado = "".join(
+            caracter
+            for caracter in estado_normalizado
+            if unicodedata.category(caracter) != "Mn"
+        ).lower().strip()
+
+        if estado_normalizado not in estados_permitidos:
+            return jsonify({
+                "ok": False,
+                "error": "El Status seleccionado no es válido."
+            }), 400
+
+        estado = estados_permitidos[estado_normalizado]
+
+        # Validar Patio y Ubicación.
+        ubicaciones_por_patio = {
+            "T-REX": [
+                "Zona A",
+                "Zona B",
+                "Zona C",
+                "Zona D"
+            ],
+            "FÓSIL": [
+                "Fila 1",
+                "Fila 2",
+                "Fila 3",
+                "Fila 4"
+            ]
+        }
+
+        patio = str(datos.get("patio") or "").strip()
+        ubicacion = str(datos.get("ubicacion") or "").strip()
+
+        if patio not in ubicaciones_por_patio:
+            return jsonify({
+                "ok": False,
+                "error": "El Patio seleccionado no es válido."
+            }), 400
+
+        if ubicacion not in ubicaciones_por_patio[patio]:
+            return jsonify({
+                "ok": False,
+                "error": "La Ubicación no corresponde al Patio seleccionado."
+            }), 400
+
+        # Spot es texto y admite hasta 50 caracteres.
+        spot = str(datos.get("spot") or "").strip() or None
+
+        if spot and len(spot) > 50:
+            return jsonify({
+                "ok": False,
+                "error": "El Spot no puede superar los 50 caracteres."
+            }), 400
+
+        observaciones = (
+            str(datos.get("observaciones") or "").strip() or None
+        )
+
+        # Validar duplicado por número + Carrier,
+        # excluyendo el contenedor que se está editando.
+        duplicado = db.session.query(
+            Contenedor.id
+        ).filter(
+            func.upper(func.trim(Contenedor.numero))
+            == registro.numero.strip().upper(),
+            func.upper(func.trim(Contenedor.carrier))
+            == carrier,
+            Contenedor.id != contenedor_id
+        ).first()
+
+        if duplicado:
+            return jsonify({
+                "ok": False,
+                "error": (
+                    "Ya existe un contenedor registrado "
+                    "con ese número y Carrier."
+                )
+            }), 409
+
+        # Validar si el Status requiere fotografía del sello.
+        requiere_sello = estado_normalizado in (
+            "cargado prod",
+            "equipo vacio",
+            "danado"
+        )
+
+        estado_normalizado = "".join(
+            caracter
+            for caracter in estado_normalizado
+            if unicodedata.category(caracter) != "Mn"
+        ).lower().strip()
+
+        requiere_sello = estado_normalizado in (
+            "cargado prod",
+            "equipo vacio",
+            "danado"
+        )
+
+        fotos_generales = datos.get("fotografias")
+        foto_sello = datos.get("fotografiaSello")
+
+        if not isinstance(fotos_generales, list):
+            return jsonify({
+                "ok": False,
+                "error": "La lista de fotografías no es válida."
+            }), 400
+
+        if not 1 <= len(fotos_generales) <= 5:
+            return jsonify({
+                "ok": False,
+                "error": (
+                    "Debes conservar al menos una "
+                    "y máximo cinco fotografías generales."
+                )
+            }), 400
+
+        # Recuperar las fotografías que ya pertenecen al registro.
+        fotos_actuales = list(registro.fotografias)
+
+        fotos_actuales_por_id = {
+            foto.id: foto
+            for foto in fotos_actuales
+        }
+
+        # Validar y separar fotografías generales conservadas
+        # de las fotografías nuevas.
+        fotos_generales_conservadas = []
+        fotos_generales_nuevas = []
+
+        for foto in fotos_generales:
+            if not isinstance(foto, dict):
+                return jsonify({
+                    "ok": False,
+                    "error": "Una fotografía general no es válida."
+                }), 400
+
+            foto_id = foto.get("id")
+
+            if foto_id:
+                existente = fotos_actuales_por_id.get(
+                    str(foto_id)
+                )
+
+                if (
+                    not existente
+                    or existente.categoria != "general"
+                ):
+                    return jsonify({
+                        "ok": False,
+                        "error": "Una fotografía no pertenece a este contenedor."
+                    }), 400
+
+                fotos_generales_conservadas.append(existente)
+
+            else:
+                fotos_generales_nuevas.append(foto)
+
+        # Validar fotografía del sello conservada o nueva.
+        sello_conservado = None
+        sello_nuevo = None
+
+        if foto_sello:
+            if not isinstance(foto_sello, dict):
+                return jsonify({
+                    "ok": False,
+                    "error": "La fotografía del sello no es válida."
+                }), 400
+
+            sello_id = foto_sello.get("id")
+
+            if sello_id:
+                sello_conservado = fotos_actuales_por_id.get(
+                    str(sello_id)
+                )
+
+                if (
+                    not sello_conservado
+                    or sello_conservado.categoria != "sello"
+                ):
+                    return jsonify({
+                        "ok": False,
+                        "error": "La fotografía del sello no pertenece a este contenedor."
+                    }), 400
+            else:
+                sello_nuevo = foto_sello
+
+        if requiere_sello and not (
+            sello_conservado or sello_nuevo
+        ):
+            return jsonify({
+                "ok": False,
+                "error": (
+                    "El Status seleccionado requiere "
+                    "una fotografía del sello."
+                )
+            }), 400
+
+        # Capturar valores anteriores para la auditoría.
+        campos_editables = (
+            "carrier",
+            "estado",
+            "ubicacion",
+            "patio",
+            "spot",
+            "observaciones"
+        )
+
+        cambios = {}
+
+        valores_nuevos = {
+            "carrier": carrier,
+            "estado": estado,
+            "ubicacion": ubicacion,
+            "patio": patio,
+            "spot": spot,
+            "observaciones": observaciones
+        }
+
+        for campo in campos_editables:
+            anterior = getattr(registro, campo)
+            nuevo = valores_nuevos[campo]
+
+            if anterior != nuevo:
+                cambios[campo] = {
+                    "anterior": anterior,
+                    "nuevo": nuevo
+                }
+
+        # Preparar las fotografías que permanecerán.
+        fotos_finales = (
+            fotos_generales_conservadas
+            + ([sello_conservado] if sello_conservado else [])
+        )
+
+        fotos_nuevas_count = (
+            len(fotos_generales_nuevas)
+            + (1 if sello_nuevo else 0)
+        )
+
+        ids_fotos_anteriores = {
+            foto.id for foto in fotos_actuales
+        }
+
+        ids_fotos_conservadas = {
+            foto.id for foto in fotos_finales
+        }
+
+        fotos_modificadas = (
+            ids_fotos_anteriores != ids_fotos_conservadas
+            or bool(fotos_generales_nuevas)
+            or bool(sello_nuevo)
+        )
+
+        if fotos_modificadas:
+            cambios["fotografias"] = {
+                "generales_anteriores": sum(
+                    1 for foto in fotos_actuales
+                    if foto.categoria == "general"
+                ),
+                "generales_nuevas": len(fotos_generales),
+                "sello_anterior": any(
+                    foto.categoria == "sello"
+                    for foto in fotos_actuales
+                ),
+                "sello_nuevo": bool(
+                    sello_conservado or sello_nuevo
+                )
+            }
+
+
+        # Subir únicamente las fotografías nuevas.
+        if fotos_generales_nuevas or sello_nuevo:
+            configurar_cloudinary()
+
+        for indice, foto in enumerate(fotos_generales_conservadas):
+            foto.orden = indice
+
+        for indice, foto in enumerate(fotos_generales_nuevas):
+            fotografia = subir_fotografia(
+                foto,
+                contenedor_id,
+                "general",
+                len(fotos_generales_conservadas) + indice
+            )
+
+            db.session.add(fotografia)
+            fotografia.contenedor = registro
+            subidas.append(fotografia)
+
+        if sello_nuevo:
+            fotografia = subir_fotografia(
+                sello_nuevo,
+                contenedor_id,
+                "sello"
+            )
+
+            db.session.add(fotografia)
+            fotografia.contenedor = registro
+            subidas.append(fotografia)
+
+        # Eliminar de PostgreSQL las fotografías que ya no se conservan.
+        ids_conservados = {
+            foto.id
+            for foto in fotos_finales
+        }
+
+        for foto in fotos_actuales:
+            if foto.id not in ids_conservados:
+                db.session.delete(foto)
+
+        # Aplicar únicamente los campos permitidos.
+        for campo, valor in valores_nuevos.items():
+            setattr(registro, campo, valor)
+
+        # Registrar fecha y hora de modificación.
+        ahora = ahora_utc()
+        registro.ultima_modificacion = ahora
+
+        # Registrar auditoría.
+        auditoria = HistorialModificacion(
+            id=str(uuid.uuid4()),
+            contenedor_id=registro.id,
+            numero=registro.numero,
+            perfil_actor=perfil_actor,
+            actor_nombre=actor_nombre,
+            fecha_hora=ahora,
+            cambios=cambios
+        )
+
+        db.session.add(auditoria)
+        db.session.commit()
+
+        commit_realizado = True
+
+        return jsonify({
+            "ok": True,
+            "mensaje": "Contenedor actualizado correctamente.",
+            "registro": serializar_contenedor(registro)
+        }), 200
+
+    except Exception as error:
+        if not commit_realizado:
+            db.session.rollback()
+
+            # Limpiar únicamente las imágenes nuevas
+            # si la transacción no llegó a confirmarse.
+            for foto in subidas:
+                if foto.public_id:
+                    try:
+                        cloudinary.uploader.destroy(
+                            foto.public_id,
+                            resource_type="image",
+                            timeout=15
+                        )
+                    except Exception as error_cloudinary:
+                        print(
+                            "No se pudo limpiar una imagen nueva:",
+                            error_cloudinary,
+                            flush=True
+                        )
+
+        print(
+            f"Error al editar contenedor {contenedor_id}: {error}",
+            flush=True
+        )
+
+        mensaje = str(error).lower()
+
+        if (
+            "duplicate key" in mensaje
+            or "unique constraint" in mensaje
+        ):
+            return jsonify({
+                "ok": False,
+                "error": (
+                    "Ya existe un contenedor registrado "
+                    "con ese número y Carrier."
+                )
+            }), 409
+
+        return jsonify({
+            "ok": False,
+            "error": "No fue posible actualizar el contenedor."
+        }), 500
 
 # ============================================================
 # ELIMINAR CONTENEDOR

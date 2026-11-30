@@ -1,6 +1,6 @@
 "use strict";
 import {
-    listarContenedores,
+    obtenerResumenOperador,
     verificarContenedor
 } from "../api/contenedores.js";
 import { procesarOCR } from "./registro/ocr.js";
@@ -76,7 +76,7 @@ async function cambiarVista(vista) {
         }
 
         if (vista === "historial") {
-            await renderizarHistorial();
+        await renderizarHistorial(false);
         }
     } catch (error) {
         console.error("Error al cambiar de vista:", error);
@@ -97,31 +97,21 @@ function cambiarPaso(numero) {
 }
 
 async function actualizarDashboard() {
-    const registros = await listarContenedores();
+    const resumen = await obtenerResumenOperador();
 
-    const totalFotos = registros.reduce(
-        (total, registro) =>
-            total +
-            (registro.fotografias?.length || 0) +
-            (registro.fotografiaSello ? 1 : 0),
-        0
-    );
+    $("#totalContainers").textContent =
+        resumen.totalContenedores ?? 0;
 
-    console.log("REGISTROS RECIBIDOS:", registros);
-    console.log("TOTAL DE REGISTROS:", registros.length);    
+    $("#totalPhotos").textContent =
+        resumen.totalFotografias ?? 0;
 
-    $("#totalContainers").textContent = registros.length;
-    $("#totalPhotos").textContent = totalFotos;
+    const ultimo = resumen.ultimoRegistro;
 
-    if (registros.length > 0) {
-        const ultimo = registros[0];
-        $("#lastRegistration").textContent =
-            `${ultimo.fecha || ""} ${ultimo.hora || ""}`.trim();
-    } else {
-        $("#lastRegistration").textContent = "Sin registros";
-    }
+    $("#lastRegistration").textContent = ultimo
+        ? `${ultimo.fecha || ""} ${ultimo.hora || ""}`.trim()
+        : "Sin registros";
 
-    await renderizarRecientes();
+    await renderizarRecientes(resumen.registrosRecientes || []);
 }
 
 function limpiarFormulario() {
