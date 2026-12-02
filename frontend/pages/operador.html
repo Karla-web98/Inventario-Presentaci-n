@@ -280,17 +280,21 @@
     </select>
 </div>
 
-<label for="spot">NÚM DE CAJÓN</label>
-<select id="spot" required disabled>
-    <option value="">Primero selecciona patio y ubicación</option>
-</select>
-<small>Selecciona un cajón disponible o sin revisar.</small>
+    <div class="form-group">
+    <label for="spot">NÚM DE CAJÓN</label>
 
-<div id="confirmSpotEmptyGroup" class="hidden">
-    <label>
-        <input type="checkbox" id="confirmSpotEmpty">
-        Confirmo que verifiqué físicamente que este cajón está vacío.
-    </label>
+    <select id="spot" required disabled>
+        <option value="">Primero selecciona patio y ubicación</option>
+    </select>
+
+    <small>Selecciona un cajón disponible o sin revisar.</small>
+
+    <div id="confirmSpotEmptyGroup" class="hidden">
+        <label>
+            <input type="checkbox" id="confirmSpotEmpty">
+            Confirmo que verifiqué físicamente que este cajón está vacío.
+        </label>
+    </div>
 </div>
                             <div class="form-group full-width">
                                 <label for="observations">OBSERVACIONES</label>

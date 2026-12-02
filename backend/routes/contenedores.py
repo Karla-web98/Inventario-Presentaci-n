@@ -1165,6 +1165,22 @@ def editar_contenedor(contenedor_id):
 )
 def eliminar_contenedor(contenedor_id):
     try:
+        datos = request.get_json(silent=True) or {}
+
+        perfil_actor = str(
+            datos.get("perfilActor") or ""
+        ).strip()
+
+        actor_nombre = str(
+            datos.get("actorNombre") or ""
+        ).strip() or "Administrador"
+
+        if perfil_actor != "Administrador":
+            return jsonify({
+                "ok": False,
+                "error": "No tienes permiso para eliminar contenedores."
+            }), 403
+
         registro = db.session.get(
             Contenedor,
             contenedor_id
@@ -1176,14 +1192,68 @@ def eliminar_contenedor(contenedor_id):
                 "error": "El contenedor no existe."
             }), 404
 
+        ahora = ahora_utc()
+
+        # Bloquear y localizar el Spot asociado.
+        spot = (
+            db.session.query(SpotInventario)
+            .filter_by(contenedor_id=registro.id)
+            .with_for_update()
+            .first()
+        )
+
+        if spot:
+            movimiento = MovimientoSpot(
+                id=str(uuid.uuid4()),
+                contenedor_id=registro.id,
+                numero_contenedor=registro.numero,
+                carrier=registro.carrier,
+                tipo_movimiento="Eliminación",
+                patio_anterior=spot.patio,
+                area_anterior=spot.area,
+                spot_anterior=spot.numero,
+                estado_anterior=spot.estado,
+                estado_nuevo="Disponible",
+                actor_nombre=actor_nombre,
+                actor_perfil="Administrador",
+                observaciones="Contenedor eliminado del inventario.",
+                fecha_hora=ahora
+            )
+
+            db.session.add(movimiento)
+
+            # Liberar el Spot antes de eliminar el contenedor.
+            spot.estado = "Disponible"
+            spot.contenedor_id = None
+            spot.ultima_revision = ahora
+            spot.revisado_por = actor_nombre
+
+        # Registrar auditoría permanente de eliminación.
+        auditoria = HistorialModificacion(
+            id=str(uuid.uuid4()),
+            contenedor_id=registro.id,
+            numero=registro.numero,
+            perfil_actor="Administrador",
+            actor_nombre=actor_nombre,
+            fecha_hora=ahora,
+            cambios={
+                "accion": "Eliminación",
+                "carrier": registro.carrier
+            }
+        )
+
+        db.session.add(auditoria)
+
         # Las imágenes permanecen en Cloudinary para conservar
         # las referencias de los cortes históricos.
         db.session.delete(registro)
+
+        # Confirmar todos los cambios juntos.
         db.session.commit()
 
         return jsonify({
             "ok": True,
-            "mensaje": "Contenedor eliminado correctamente."
+            "mensaje": "Contenedor eliminado y Spot liberado correctamente."
         })
 
     except Exception as error:
@@ -1199,8 +1269,7 @@ def eliminar_contenedor(contenedor_id):
             "ok": False,
             "error": "No fue posible eliminar el contenedor."
         }), 500
-
-
+        
 # ============================================================
 # PROXY DE FOTOGRAFÍAS PARA EXPORTACIÓN
 # ============================================================

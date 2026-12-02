@@ -66,16 +66,27 @@ export async function editarContenedor(id, datos) {
     return resultado.registro;
 }
 
-export async function eliminarContenedor(id) {
+export async function eliminarContenedor(
+    id,
+    perfilActor = "Administrador",
+    actorNombre = "Administrador"
+) {
     const response = await fetch(
         `${API_URL}/${encodeURIComponent(id)}`,
         {
-            method: "DELETE"
+            method: "DELETE",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                perfilActor,
+                actorNombre
+            })
         }
     );
+
     return await procesarRespuesta(response);
 }
-
 
 export async function verificarContenedor(numero, carrier) {
     const numeroNormalizado = String(numero || "")

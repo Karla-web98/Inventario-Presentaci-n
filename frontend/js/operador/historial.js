@@ -4,7 +4,6 @@ import {
     listarContenedores,
     buscarContenedor,
     editarContenedor,
-    eliminarContenedor
 } from "../api/contenedores.js";
 
 import { prepararFotografias } from "../api/fotos.js";
@@ -163,13 +162,7 @@ function crearTabla(registros) {
                     >
                         Editar
                     </button>
-                    <button
-                        type="button"
-                        class="btn-delete"
-                        data-delete="${escaparHTML(registro.id)}"
-                    >
-                        Eliminar
-                    </button>
+                   
                 </div>
             </td>
         </tr>
@@ -915,42 +908,6 @@ async function guardarEdicion(event) {
 }
 
 // ----------------------------------
-// ELIMINAR REGISTRO
-// ----------------------------------
-
-async function eliminarRegistroOperador(id) {
-    const registro = await buscarContenedor(id);
-
-    if (!registro) {
-        window.alert("No se encontró el contenedor.");
-        return;
-    }
-
-    const confirmar = window.confirm(
-        `¿Estás seguro de eliminar la caja ${registro.numero}?\n\n` +
-        "Esta acción no se puede deshacer."
-    );
-
-    if (!confirmar) return;
-
-    await eliminarContenedor(id);
-
-    await renderizarHistorial();
-    await renderizarRecientes();
-
-    const detalle = $("#recordDetail");
-
-    if (detalle) {
-        detalle.classList.add("hidden");
-        detalle.innerHTML = "";
-    }
-
-    window.alert(
-        `La caja ${registro.numero} fue eliminada correctamente.`
-    );
-}
-
-// ----------------------------------
 // INICIALIZAR HISTORIAL
 // ----------------------------------
 
@@ -1011,17 +968,6 @@ $("#historyRecords").addEventListener("click", event => {
             window.alert(error.message);
         });
         return;
-    }
-
-    const botonEliminar = event.target.closest("[data-delete]");
-
-    if (botonEliminar) {
-        eliminarRegistroOperador(
-            botonEliminar.dataset.delete
-        ).catch(error => {
-            console.error("Error al eliminar contenedor:", error);
-            window.alert(error.message);
-        });
     }
 });
 
