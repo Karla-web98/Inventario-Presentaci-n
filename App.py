@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from backend.routes.contenedores import contenedores_bp
 from backend.routes.cortes import cortes_bp
 from backend.routes.reportes import reportes_bp
+from backend.routes.spots import spots_bp
 
 load_dotenv()
 
@@ -47,6 +48,7 @@ app.register_blueprint(escanear_bp)
 app.register_blueprint(contenedores_bp)
 app.register_blueprint(cortes_bp)
 app.register_blueprint(reportes_bp)
+app.register_blueprint(spots_bp)
 # ============================================================
 # PROXY DE FOTOGRAFÍAS DE CLOUDINARY
 # ============================================================

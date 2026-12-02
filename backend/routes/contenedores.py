@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import unicodedata
 
 from flask import Blueprint, jsonify, request, Response
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import selectinload
 
 from backend.database import db
@@ -18,6 +18,8 @@ from backend.models import (
     Contenedor,
     Fotografia,
     HistorialModificacion,
+    SpotInventario,
+    MovimientoSpot,
     ahora_utc
 )
 
@@ -266,9 +268,78 @@ def resumen_operador():
         }), 500
 
 # ============================================================
-# VERIFICAR DUPLICADO POR NÚMERO + CARRIER
+# BUSCAR CONTENEDORES PARA ASIGNAR A SPOTS
 # ============================================================
 
+@contenedores_bp.route(
+    "/api/contenedores/buscar-spot",
+    methods=["GET"]
+)
+def buscar_contenedores_spot():
+    try:
+        termino = (request.args.get("q") or "").strip()
+
+        if len(termino) < 2:
+            return jsonify({
+                "ok": True,
+                "registros": []
+            })
+
+        busqueda = f"%{termino}%"
+
+        registros = (
+            db.session.query(
+                Contenedor.id,
+                Contenedor.numero,
+                Contenedor.carrier,
+                Contenedor.estado,
+                Contenedor.patio,
+                Contenedor.ubicacion,
+                Contenedor.spot
+            )
+            .filter(
+                or_(
+                    Contenedor.numero.ilike(busqueda),
+                    Contenedor.carrier.ilike(busqueda)
+                )
+            )
+            .order_by(Contenedor.numero.asc())
+            .limit(30)
+            .all()
+        )
+
+        return jsonify({
+            "ok": True,
+            "registros": [
+                {
+                    "id": registro.id,
+                    "numero": registro.numero,
+                    "carrier": registro.carrier,
+                    "estado": registro.estado,
+                    "patio": registro.patio,
+                    "ubicacion": registro.ubicacion,
+                    "spot": registro.spot
+                }
+                for registro in registros
+            ]
+        })
+
+    except Exception as error:
+        db.session.rollback()
+
+        print(
+            f"Error al buscar contenedores para Spots: {error}",
+            flush=True
+        )
+
+        return jsonify({
+            "ok": False,
+            "error": "No fue posible buscar contenedores."
+        }), 500
+
+# ============================================================
+# VERIFICAR DUPLICADO POR NÚMERO + CARRIER
+# ============================================================
 @contenedores_bp.route(
     "/api/contenedores/verificar/<string:numero>",
     methods=["GET"]
@@ -372,6 +443,62 @@ def registrar_contenedor():
                     "con ese número y Carrier."
                 )
             }), 409
+# Validar y bloquear el Spot seleccionado.
+        spot_id = str(datos.get("spot_id") or "").strip()
+
+        confirmar_vacio = (
+            datos.get("confirmar_vacio_destino") is True
+        )
+
+        if not spot_id:
+            return jsonify({
+                "ok": False,
+                "error": "Debes seleccionar un Spot."
+            }), 400
+
+        spot_seleccionado = (
+            SpotInventario.query
+            .filter_by(id=spot_id)
+            .with_for_update()
+            .first()
+        )
+
+        if not spot_seleccionado:
+            return jsonify({
+                "ok": False,
+                "error": "El Spot seleccionado no existe."
+            }), 404
+
+        if (
+            spot_seleccionado.patio != datos.get("patio")
+            or spot_seleccionado.area != datos.get("ubicacion")
+        ):
+            return jsonify({
+                "ok": False,
+                "error": "El Spot no corresponde al patio y ubicación seleccionados."
+            }), 409
+
+        if spot_seleccionado.estado == "Ocupado":
+            return jsonify({
+                "ok": False,
+                "error": "El Spot seleccionado ya está ocupado. Elige otro."
+            }), 409
+
+        if spot_seleccionado.estado == "Sin revisar":
+            if not confirmar_vacio:
+                return jsonify({
+                    "ok": False,
+                    "error": (
+                        "Debes confirmar físicamente que el Spot "
+                        "está vacío antes de asignarlo."
+                    )
+                }), 409
+
+        elif spot_seleccionado.estado != "Disponible":
+            return jsonify({
+                "ok": False,
+                "error": "El estado del Spot no es válido."
+            }), 409
 
         fotos_generales = datos.get("fotografias") or []
         foto_sello = datos.get("fotografiaSello")
@@ -403,12 +530,14 @@ def registrar_contenedor():
             "ubicacion",
             "patio",
             "spot",
+            "spot_id",
+            "spot_estado",
+            "confirmar_vacio_destino",
             "observaciones",
             "operador",
             "fecha",
             "hora"
         }
-
         registro = Contenedor(
             id=contenedor_id,
             numero=numero,
@@ -416,7 +545,7 @@ def registrar_contenedor():
             estado=datos.get("estado"),
             ubicacion=datos.get("ubicacion"),
             patio=datos.get("patio"),
-            spot=datos.get("spot"),
+            spot=str(spot_seleccionado.numero).zfill(3),
             observaciones=datos.get("observaciones"),
             operador=datos.get("operador"),
             fecha=datos.get("fecha"),
@@ -461,9 +590,37 @@ def registrar_contenedor():
 
             medir("Fotografía del sello subida")
 
-        # Guardar información en PostgreSQL.
+# Asignar el Spot al nuevo contenedor.
+        ahora = ahora_utc()
+        operador = str(datos.get("operador") or "Operador").strip()
+
+        movimiento = MovimientoSpot(
+            id=str(uuid.uuid4()),
+            contenedor_id=contenedor_id,
+            numero_contenedor=numero,
+            carrier=carrier,
+            tipo_movimiento="Asignación",
+            patio_nuevo=spot_seleccionado.patio,
+            area_nueva=spot_seleccionado.area,
+            spot_nuevo=spot_seleccionado.numero,
+            estado_anterior=spot_seleccionado.estado,
+            estado_nuevo="Ocupado",
+            actor_nombre=operador,
+            actor_perfil="Operador",
+            observaciones=datos.get("observaciones"),
+            fecha_hora=ahora
+        )
+
+        spot_seleccionado.estado = "Ocupado"
+        spot_seleccionado.contenedor_id = contenedor_id
+        spot_seleccionado.ultima_revision = ahora
+        spot_seleccionado.revisado_por = operador
+
+        # Guardar contenedor, fotografías, movimiento y Spot
+        # dentro de una sola transacción.
         db.session.add(registro)
         db.session.add_all(subidas)
+        db.session.add(movimiento)
         db.session.commit()
 
         commit_realizado = True

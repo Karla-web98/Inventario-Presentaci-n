@@ -27,6 +27,12 @@ import {
     renderizarRecientes,
     inicializarHistorial
 } from "./historial.js";
+import {
+    cargarSpots,
+    inicializarSpots,
+    cargarCatalogoSpots,
+    actualizarSelectorRegistro
+} from "./spots.js";
 
 const $ = selector => document.querySelector(selector);
 
@@ -51,6 +57,10 @@ async function cambiarVista(vista) {
         historial: {
             elemento: "#historialView",
             titulo: "Historial de registros"
+        },
+        spots: {
+            elemento: "#spotsView",
+            titulo: "Control de Spots"
         }
     };
 
@@ -78,6 +88,7 @@ async function cambiarVista(vista) {
         if (vista === "historial") {
         await renderizarHistorial(false);
         }
+        if (vista === "spots") await cargarSpots();
     } catch (error) {
         console.error("Error al cambiar de vista:", error);
         window.alert(error.message || "No fue posible cargar los registros.");
@@ -126,6 +137,9 @@ function limpiarFormulario() {
     $("#yard").dispatchEvent(new Event("change"));
 
     $("#spot").value = "";
+    $("#confirmSpotEmpty").checked = false;
+    $("#confirmSpotEmpty").required = false;
+    $("#confirmSpotEmptyGroup").classList.add("hidden");
     $("#observations").value = "";
 
     $("#ocrMessage").textContent = "";
@@ -138,14 +152,25 @@ function limpiarFormulario() {
     cambiarPaso(1);
 }
 
+
 function inicializarPatioUbicacion() {
     const patio = $("#yard");
     const ubicacion = $("#location");
+    const spot = $("#spot");
+    const confirmacion = $("#confirmSpotEmpty");
+    const grupoConfirmacion = $("#confirmSpotEmptyGroup");
 
     const ubicacionesPorPatio = {
         "T-REX": ["Zona A", "Zona B", "Zona C", "Zona D"],
         "FÓSIL": ["Fila 1", "Fila 2", "Fila 3", "Fila 4"]
     };
+
+    function actualizarSpots() {
+        actualizarSelectorRegistro(patio.value, ubicacion.value);
+        confirmacion.checked = false;
+        grupoConfirmacion.classList.add("hidden");
+        confirmacion.required = false;
+    }
 
     patio.addEventListener("change", () => {
         const opciones = ubicacionesPorPatio[patio.value] || [];
@@ -168,11 +193,32 @@ function inicializarPatioUbicacion() {
         });
 
         ubicacion.disabled = opciones.length === 0;
+        actualizarSpots();
+    });
+
+    ubicacion.addEventListener("change", actualizarSpots);
+
+    spot.addEventListener("change", () => {
+        const opcion = spot.selectedOptions[0];
+        const requiereConfirmacion =
+            opcion?.dataset.estado === "Sin revisar";
+
+        grupoConfirmacion.classList.toggle(
+            "hidden",
+            !requiereConfirmacion
+        );
+
+        confirmacion.required = requiereConfirmacion;
+
+        if (!requiereConfirmacion) {
+            confirmacion.checked = false;
+        }
     });
 
     patio.value = "";
     patio.dispatchEvent(new Event("change"));
 }
+
 
 function inicializarNavegacion() {
     document.querySelectorAll("[data-view]").forEach(boton => {
@@ -450,7 +496,7 @@ mensaje,
 function inicializarPasoTres() {
     $("#backToEvidence").addEventListener("click", () => cambiarPaso(2));
 
-    
+
 $("#saveRegistration").addEventListener("click", async () => {
     const boton = $("#saveRegistration");
     const mensaje = $("#confirmationMessage");
@@ -500,6 +546,9 @@ $("#saveRegistration").addEventListener("click", async () => {
 
         window.alert("El contenedor se registró correctamente.");
 
+        cargarCatalogoSpots().catch(error => {
+            console.error("No se pudo actualizar el catálogo de Spots:", error);
+        });
         limpiarFormulario();
 
         await actualizarDashboard();
@@ -543,6 +592,7 @@ async function iniciarAplicacion() {
     inicializarDatosOperador();
     inicializarNavegacion();
     inicializarPatioUbicacion();
+    await cargarCatalogoSpots();
     inicializarOCR();
     inicializarValidacionDuplicados();
     inicializarPasoUno();
@@ -550,6 +600,7 @@ async function iniciarAplicacion() {
     actualizarRequisitoSello($("#containerStatus").value);
     inicializarPasoTres();
     inicializarHistorial();
+    inicializarSpots();
 
     await cambiarVista("dashboard");
 }

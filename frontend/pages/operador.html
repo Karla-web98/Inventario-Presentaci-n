@@ -25,7 +25,7 @@
         </div>
 
         <div class="admin-brand-text">
-        
+
         </div>
 
         <div class="sidebar-user">
@@ -44,17 +44,20 @@
             </button>
 
             <button class="nav-link" data-view="registro">
-                <span>＋</span> Registrar contenedor
+                Registra Contenedores <span>＋</span>
             </button>
 
             <button class="nav-link" data-view="historial">
                 <span>◷</span> Historial
             </button>
+                        <button class="nav-link" data-view="spots">
+                <span>▦</span> Spots
+            </button>
         </nav>
 
         <div class="sidebar-bottom">
-            <a href="/" class="back-link">← Regresar al inicio</a>
-            <small>Inventario Digitalizado</small>
+            <a href="/" class="back-link">Ir al inicio</a>
+            <small>Create by KB</small>
         </div>
     </aside>
 
@@ -76,7 +79,7 @@
                         <div>
                             <span class="welcome-tag">PANEL DE OPERACIÓN</span>
                             <h2>¡Bienvenido, <span id="welcomeName">Operador</span>!</h2>
-                            <p>Registra y consulta los movimientos de cajas en el patio.</p>
+                            <p>Registra los contenedores y consulta tus movimientos</p>
                         </div>
                         <div class="welcome-icon">▣</div>
                     </div>
@@ -99,10 +102,10 @@
                     <div class="section-heading">
                         <div>
                             <h2>Resumen de actividad</h2>
-                            <p>Actividad registrada desde este navegador.</p>
+                            <p>Actividad registrada con este usuario</p>
                         </div>
                         <button class="btn btn-primary" data-go="registro">
-                            + Nuevo registro
+                            Nuevo Registro +
                         </button>
                     </div>
 
@@ -135,11 +138,10 @@
                     <div class="card recent-card">
                         <div class="section-heading compact">
                             <div>
-                                <h2>Registros recientes</h2>
-                                <p>Los últimos contenedores capturados.</p>
+                                <h2>Últimos Movimientos</h2>
                             </div>
                             <button class="text-button" data-go="historial">
-                                Ver historial →
+                                Ver historial
                             </button>
                         </div>
 
@@ -200,7 +202,7 @@
                                     <option value="numerico">Identificador numérico</option>
                                 </select>
                                 <button type="submit" class="btn btn-primary" id="scanButton">
-                                    Escanear con OCR
+                                    ESCANEAR
                                 </button>
                             </div>
                         </form>
@@ -209,59 +211,50 @@
 
                         <div class="form-grid">
                             <div class="form-group full-width">
-                                <label for="containerNumber">Número de contenedor *</label>
+                                <label for="containerNumber">NÚMERO DE CONTENEDOR</label>
                                 <input
                                     id="containerNumber"
                                     type="text"
                                     maxlength="20"
-                                    placeholder="Ej. UMXU2517344"
+                                    placeholder="Ej. ABCD12345"
                                     required
                                 >
-                                <small>Puedes corregir manualmente el resultado del OCR.</small>
+                                <small>Puedes corregir el resultado del scanner.</small>
                                 <div id="duplicateMessage" class="message hidden"></div>
                             </div>
 
-                            
+
         <div class="form-group">
-                    <label for="carrier">Carrier *</label>
+                    <label for="carrier">SCAC</label>
                             <select id="carrier" required>
                             <option value="">Selecciona un carrier</option>
-                            <option value="ALSA">ALSA</option>
-                            <option value="CHARGER">CHARGER</option>
-                            <option value="CONTENEDOR">CONTENEDOR</option>
-                            <option value="DX">DX</option>
-                            <option value="EXPRESS">EXPRESS</option>
-                            <option value="EXPRESS">EXPEDITADO(XPON)</option>
-                            <option value="FRUEHAUF">FRUEHAUF</option>
-                            <option value="FULTRARENT">FULTRARENT</option>
-                            <option value="GREAT WAY">GREAT WAY</option>
-                            <option value="HUNTER">HUNTER</option>
-                            <option value="JULSA">JULSA</option>
-                            <option value="LOGISTIC ONE">LOGISTIC ONE</option>
-                            <option value="LTD">LTD</option>
-                            <option value="MCKINNEY">MCKINNEY</option>
-                            <option value="METROTRAILER">METROTRAILER</option>
-                            <option value="MILLENIAL">MILLENIAL</option>
-                            <option value="N/D">N/D</option>
-                            <option value="POINT">POINT</option>
-                            <option value="RT">RT</option>
-                            <option value="SARMW">SARMW</option>
-                            <option value="SCHNEIDER">SCHNEIDER</option>
-                            <option value="SER">SER</option>
-                            <option value="STAR">STAR</option>
-                            <option value="SUPERTRACK">SUPERTRACK</option>
-                            <option value="TB">TB</option>
-                            <option value="TEN">TEN</option>
-                            <option value="TRAYECTO">TRAYECTO</option>
-                            <option value="TSM">TSM</option>
-                            <option value="TWO WAY">TWO WAY</option>
-                            <option value="VOYAGER">VOYAGER</option>
-                            <option value="WHEELKING">WHEELKING</option>
+                            <option value="APAD">APAD</option>
+                            <option value="AUEX">CHARGER</option>
+                            <option value="CLIM">CLIM</option>
+                            <option value="DIRO">DIRO</option>
+                            <option value="HLGI">HLGI</option>
+                            <option value="MGHV">MGHV</option>
+                            <option value="PAMT">PAMT</option>
+                            <option value="PLOG">PLOG</option>
+                            <option value="SCDS">SCDS</option>
+                            <option value="TBUD">TBUD</option>
+                            <option value="TWNE">TWNE</option>
+                            <option value="UPDM">UPDM</option>
+                            <option value="VEND">VEND</option>
+                            <option value="GWYP">GWYP</option>
+                            <option value="XCCS">XCCS</option>
+                            <option value="XCHI">XCHI</option>
+                            <option value="XFTR">XFTR</option>
+                            <option value="XGON">XGON</option>
+                            <option value="XMMC">XMMC</option>
+                            <option value="XPON">XPON</option>
+                            <option value="XSUP">XSUP</option>
+                            <option value="XTLE">XTLE</option>
                             </select>
                             </div>
 
                             <div class="form-group">
-                                <label for="containerStatus">Status *</label>
+                                <label for="containerStatus">STATUS</label>
                                 <select id="containerStatus">
                                     <option value="">Selecciona un estado</option>
                                     <option value="Vacío">Vacío</option>
@@ -270,9 +263,9 @@
                                     <option value="Dañado">Con alguna Discrepancia</option>
                                 </select>
                             </div>
-                            
+
 <div class="form-group">
-    <label for="yard">Patio *</label>
+    <label for="yard">PATIO</label>
     <select id="yard" required>
         <option value="">Selecciona un patio</option>
         <option value="T-REX">T-REX</option>
@@ -281,28 +274,27 @@
 </div>
 
 <div class="form-group">
-    <label for="location">Ubicación *</label>
+    <label for="location">UBICACIÓN</label>
     <select id="location" required disabled>
         <option value="">Primero selecciona un patio</option>
     </select>
 </div>
 
-<div class="form-group">
-    <label for="spot">Número de Spot *</label>
-    <input
-        id="spot"
-        type="number"
-        min="1"
-        step="1"
-        placeholder="Ej. 25"
-        required
-    >
-    <small>Indica el número de posición del contenedor.</small>
-</div>
+<label for="spot">NÚM DE CAJÓN</label>
+<select id="spot" required disabled>
+    <option value="">Primero selecciona patio y ubicación</option>
+</select>
+<small>Selecciona un cajón disponible o sin revisar.</small>
 
+<div id="confirmSpotEmptyGroup" class="hidden">
+    <label>
+        <input type="checkbox" id="confirmSpotEmpty">
+        Confirmo que verifiqué físicamente que este cajón está vacío.
+    </label>
+</div>
                             <div class="form-group full-width">
-                                <label for="observations">Observaciones</label>
-                                <textarea id="observations" rows="3" placeholder="Información adicional..."></textarea>
+                                <label for="observations">OBSERVACIONES</label>
+                                <textarea id="observations" rows="3" placeholder="Resumen de discrepancia encontrada"></textarea>
                             </div>
                         </div>
 
@@ -349,7 +341,7 @@
                         <div id="evidenceMessage" class="message hidden"></div>
                         <div id="evidencePreview" class="evidence-grid"></div>
 
-                        
+
                 <!-- Evidencia del sello -->
                 <div id="sealEvidenceSection" class="seal-evidence-section hidden">
 
@@ -414,6 +406,63 @@
                             </button>
                         </div>
                     </div>
+                </section>
+
+                <!-- CONTROL DE SPOTS -->
+<section id="spotsView" class="view-section hidden">
+
+    <div class="section-header">
+        <div>
+            <h2>Control de Spots</h2>
+            <p>Consulta y administra la ocupación de los cajones.</p>
+        </div>
+    </div>
+
+    <div id="spotsMessage" class="message hidden"></div>
+
+    <div id="spotsSummary" class="stats-grid">
+    <div class="stat-card">
+        <span>Total de Spots</span>
+        <strong id="spotsTotal">839</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Ocupados</span>
+        <strong id="spotsOccupied">0</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Disponibles</span>
+        <strong id="spotsAvailable">0</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Sin revisar</span>
+        <strong id="spotsUnreviewed">839</strong>
+    </div>
+</div>
+                <div class="card">
+                <h3>Inventario de Spots</h3>
+
+                <div class="form-group">
+                    <label for="spotsPatio">Patio</label>
+                    <select id="spotsPatio">
+                        <option value="">Todos los patios</option>
+                        <option value="T-REX">T-REX</option>
+                        <option value="FÓSIL">FÓSIL</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="spotsArea">Zona o fila</label>
+                <select id="spotsArea">
+                    <option value="">Todas</option>
+                </select>
+                </div>
+
+                    <div id="spotsMap"></div>
+                </div>
+
                 </section>
 
                 <!-- HISTORIAL -->
