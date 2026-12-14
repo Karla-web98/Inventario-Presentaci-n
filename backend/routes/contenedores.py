@@ -443,12 +443,9 @@ def registrar_contenedor():
                     "con ese número y Carrier."
                 )
             }), 409
-# Validar y bloquear el Spot seleccionado.
-        spot_id = str(datos.get("spot_id") or "").strip()
 
-        confirmar_vacio = (
-            datos.get("confirmar_vacio_destino") is True
-        )
+        # Validar y bloquear el Spot seleccionado.
+        spot_id = str(datos.get("spot_id") or "").strip()
 
         if not spot_id:
             return jsonify({
@@ -484,39 +481,15 @@ def registrar_contenedor():
                 "error": "El Spot seleccionado ya está ocupado. Elige otro."
             }), 409
 
-        if spot_seleccionado.estado == "Sin revisar":
-            if not confirmar_vacio:
-                return jsonify({
-                    "ok": False,
-                    "error": (
-                        "Debes confirmar físicamente que el Spot "
-                        "está vacío antes de asignarlo."
-                    )
-                }), 409
-
-        elif spot_seleccionado.estado != "Disponible":
+        if spot_seleccionado.estado != "Disponible":
             return jsonify({
                 "ok": False,
-                "error": "El estado del Spot no es válido."
+                "error": "El Spot seleccionado no está disponible."
             }), 409
 
+        # Obtener fotografías recibidas.
         fotos_generales = datos.get("fotografias") or []
         foto_sello = datos.get("fotografiaSello")
-
-        if (
-            not isinstance(fotos_generales, list)
-            or len(fotos_generales) > 5
-        ):
-            return jsonify({
-                "ok": False,
-                "error": "Puedes registrar un máximo de 5 fotografías generales."
-            }), 400
-
-        if len(fotos_generales) < 1:
-            return jsonify({
-                "ok": False,
-                "error": "Debes agregar al menos una fotografía."
-            }), 400
 
         configurar_cloudinary()
         medir("Cloudinary configurado")
@@ -532,7 +505,6 @@ def registrar_contenedor():
             "spot",
             "spot_id",
             "spot_estado",
-            "confirmar_vacio_destino",
             "observaciones",
             "operador",
             "fecha",
@@ -1158,7 +1130,6 @@ def editar_contenedor(contenedor_id):
 # ============================================================
 # ELIMINAR CONTENEDOR
 # ============================================================
-
 @contenedores_bp.route(
     "/api/contenedores/<string:contenedor_id>",
     methods=["DELETE"]
@@ -1171,15 +1142,20 @@ def eliminar_contenedor(contenedor_id):
             datos.get("perfilActor") or ""
         ).strip()
 
-        actor_nombre = str(
-            datos.get("actorNombre") or ""
-        ).strip() or "Administrador"
+        perfiles_permitidos = {
+            "Administrador",
+            "Operador"
+        }
 
-        if perfil_actor != "Administrador":
+        if perfil_actor not in perfiles_permitidos:
             return jsonify({
                 "ok": False,
                 "error": "No tienes permiso para eliminar contenedores."
             }), 403
+
+        actor_nombre = str(
+            datos.get("actorNombre") or perfil_actor
+        ).strip() or perfil_actor
 
         registro = db.session.get(
             Contenedor,
@@ -1194,7 +1170,6 @@ def eliminar_contenedor(contenedor_id):
 
         ahora = ahora_utc()
 
-        # Bloquear y localizar el Spot asociado.
         spot = (
             db.session.query(SpotInventario)
             .filter_by(contenedor_id=registro.id)
@@ -1215,25 +1190,23 @@ def eliminar_contenedor(contenedor_id):
                 estado_anterior=spot.estado,
                 estado_nuevo="Disponible",
                 actor_nombre=actor_nombre,
-                actor_perfil="Administrador",
+                actor_perfil=perfil_actor,
                 observaciones="Contenedor eliminado del inventario.",
                 fecha_hora=ahora
             )
 
             db.session.add(movimiento)
 
-            # Liberar el Spot antes de eliminar el contenedor.
             spot.estado = "Disponible"
             spot.contenedor_id = None
             spot.ultima_revision = ahora
             spot.revisado_por = actor_nombre
 
-        # Registrar auditoría permanente de eliminación.
         auditoria = HistorialModificacion(
             id=str(uuid.uuid4()),
             contenedor_id=registro.id,
             numero=registro.numero,
-            perfil_actor="Administrador",
+            perfil_actor=perfil_actor,
             actor_nombre=actor_nombre,
             fecha_hora=ahora,
             cambios={
@@ -1244,11 +1217,9 @@ def eliminar_contenedor(contenedor_id):
 
         db.session.add(auditoria)
 
-        # Las imágenes permanecen en Cloudinary para conservar
-        # las referencias de los cortes históricos.
+        # Las imágenes permanecen en Cloudinary.
         db.session.delete(registro)
 
-        # Confirmar todos los cambios juntos.
         db.session.commit()
 
         return jsonify({

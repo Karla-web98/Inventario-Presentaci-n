@@ -48,9 +48,6 @@ def listar_spots():
             ),
             "disponibles": sum(
                 1 for spot in spots if spot.estado == "Disponible"
-            ),
-            "sin_revisar": sum(
-                1 for spot in spots if spot.estado == "Sin revisar"
             )
         }
 
@@ -173,14 +170,6 @@ def asignar_contenedor_spot(spot_id):
             datos.get("contenedor_id") or ""
         ).strip()
 
-        confirmar_vacio_destino = (
-            datos.get("confirmar_vacio_destino") is True
-        )
-
-        confirmar_vacio_anterior = (
-            datos.get("confirmar_vacio_anterior") is True
-        )
-
         observaciones = str(
             datos.get("observaciones") or ""
         ).strip() or None
@@ -223,20 +212,10 @@ def asignar_contenedor_spot(spot_id):
                 "error": "El Spot seleccionado ya está ocupado."
             }), 409
 
-        if destino.estado == "Sin revisar":
-            if not confirmar_vacio_destino:
-                return jsonify({
-                    "ok": False,
-                    "error": (
-                        "Debes confirmar físicamente que el Spot "
-                        "está vacío antes de asignarlo."
-                    )
-                }), 409
-
-        elif destino.estado != "Disponible":
+        if destino.estado != "Disponible":
             return jsonify({
                 "ok": False,
-                "error": "El estado del Spot no es válido."
+                "error": "El Spot seleccionado no está disponible."
             }), 409
 
         anterior = (
@@ -313,17 +292,11 @@ def asignar_contenedor_spot(spot_id):
             fecha_hora=ahora
         )
 
-        # Resolver el Spot anterior, si existe.
+               # Liberar automáticamente el Spot anterior.
         if anterior:
-            anterior.estado = (
-                "Disponible"
-                if confirmar_vacio_anterior
-                else "Sin revisar"
-            )
+            anterior.estado = "Disponible"
             anterior.contenedor_id = None
-            anterior.ultima_revision = (
-                ahora if confirmar_vacio_anterior else None
-            )
+            anterior.ultima_revision = ahora
             anterior.revisado_por = None
 
         # Asignar el contenedor al nuevo Spot.

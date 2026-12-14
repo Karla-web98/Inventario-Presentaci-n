@@ -13,9 +13,6 @@ export function mostrarConfirmacion(datos, fotografias, fotografiaSello = null) 
         ["Ubicación", datos.ubicacion],
         ["Número de Spot", datos.spot],
         ["Estado del cajón", datos.spot_estado],
-        ...(datos.spot_estado === "Sin revisar"
-            ? [["Verificación física", "Cajón confirmado como vacío"]]
-            : []),
         ["Observaciones", datos.observaciones || "Sin observaciones"],
         ["Fotografías generales", `${fotografias.length} fotografía(s)`],
         [

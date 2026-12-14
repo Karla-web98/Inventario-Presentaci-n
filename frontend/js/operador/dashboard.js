@@ -137,9 +137,6 @@ function limpiarFormulario() {
     $("#yard").dispatchEvent(new Event("change"));
 
     $("#spot").value = "";
-    $("#confirmSpotEmpty").checked = false;
-    $("#confirmSpotEmpty").required = false;
-    $("#confirmSpotEmptyGroup").classList.add("hidden");
     $("#observations").value = "";
 
     $("#ocrMessage").textContent = "";
@@ -156,9 +153,6 @@ function limpiarFormulario() {
 function inicializarPatioUbicacion() {
     const patio = $("#yard");
     const ubicacion = $("#location");
-    const spot = $("#spot");
-    const confirmacion = $("#confirmSpotEmpty");
-    const grupoConfirmacion = $("#confirmSpotEmptyGroup");
 
     const ubicacionesPorPatio = {
         "T-REX": ["Zona A", "Zona B", "Zona C", "Zona D"],
@@ -166,10 +160,7 @@ function inicializarPatioUbicacion() {
     };
 
     function actualizarSpots() {
-        actualizarSelectorRegistro(patio.value, ubicacion.value);
-        confirmacion.checked = false;
-        grupoConfirmacion.classList.add("hidden");
-        confirmacion.required = false;
+    actualizarSelectorRegistro(patio.value, ubicacion.value);
     }
 
     patio.addEventListener("change", () => {
@@ -197,24 +188,7 @@ function inicializarPatioUbicacion() {
     });
 
     ubicacion.addEventListener("change", actualizarSpots);
-
-    spot.addEventListener("change", () => {
-        const opcion = spot.selectedOptions[0];
-        const requiereConfirmacion =
-            opcion?.dataset.estado === "Sin revisar";
-
-        grupoConfirmacion.classList.toggle(
-            "hidden",
-            !requiereConfirmacion
-        );
-
-        confirmacion.required = requiereConfirmacion;
-
-        if (!requiereConfirmacion) {
-            confirmacion.checked = false;
-        }
-    });
-
+    
     patio.value = "";
     patio.dispatchEvent(new Event("change"));
 }

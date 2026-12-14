@@ -9,57 +9,34 @@
     <link rel="stylesheet" href="/static/css/layout.css">
     <link rel="stylesheet" href="/static/css/components.css">
     <link rel="stylesheet" href="/static/css/operador.css">
+    <!-- NUEVO: siempre al final para que sobrescriba los estilos anteriores -->
+    <link rel="stylesheet" href="/static/css/redesign.css">
 </head>
 
 <body>
 <div class="app-layout">
 
-    <aside class="app-sidebar">
-        <div class="admin-brand">
+    <!-- ============ BARRA SUPERIOR (reemplaza al sidebar) ============ -->
+    <header class="topnav">
+        <a href="/" class="topnav-brand" aria-label="Ir a la portada">
+            <img src="/static/assets/logos/Logo-Stellantis Blanco.png" alt="Stellantis">
+        </a>
 
-        <div class="admin-brand-logo">
-            <img
-                src="/static/assets/logos/Logo-Stellantis Blanco.png"
-                alt="Stellantis"
-            >
-        </div>
+        <nav class="topnav-menu" aria-label="Menú principal">
+            <button class="nav-link active" data-view="dashboard">Inicio</button>
+            <button class="nav-link" data-view="registro">Registrar</button>
+            <button class="nav-link" data-view="historial">Historial</button>
+            <button class="nav-link" data-view="spots">Spots</button>
+        </nav>
 
-        <div class="admin-brand-text">
-
-        </div>
-
-        <div class="sidebar-user">
-            <div class="user-avatar">STLD</div>
-            <div>
+        <div class="topnav-user">
+            <div class="topnav-user-text">
                 <strong id="operatorName">Nombre</strong>
                 <small>Personal operativo</small>
             </div>
+            <div class="user-avatar">STLD</div>
         </div>
-
-        <nav class="sidebar-nav">
-            <span class="nav-label">MENÚ PRINCIPAL</span>
-
-            <button class="nav-link active" data-view="dashboard">
-                <span>▦</span> Inicio
-            </button>
-
-            <button class="nav-link" data-view="registro">
-                Registra Contenedores <span>＋</span>
-            </button>
-
-            <button class="nav-link" data-view="historial">
-                <span>◷</span> Historial
-            </button>
-                        <button class="nav-link" data-view="spots">
-                <span>▦</span> Spots
-            </button>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <a href="/" class="back-link">Ir al inicio</a>
-            <small>Create by KB</small>
-        </div>
-    </aside>
+    </header>
 
     <main class="app-main">
         <header class="topbar">
@@ -75,37 +52,20 @@
 
                 <!-- DASHBOARD -->
                 <section id="dashboardView" class="view-section">
-                    <div class="welcome-panel">
-                        <div>
-                            <span class="welcome-tag">PANEL DE OPERACIÓN</span>
-                            <h2>¡Bienvenido, <span id="welcomeName">Operador</span>!</h2>
-                            <p>Registra los contenedores y consulta tus movimientos</p>
-                        </div>
-                        <div class="welcome-icon">▣</div>
-                    </div>
 
-                    <div class="operator-info-grid">
-                        <article class="info-card">
-                            <span>Turno asignado</span>
-                            <strong id="operatorShift">Matutino</strong>
-                        </article>
-                        <article class="info-card">
-                            <span>Responsable de turno</span>
-                            <strong id="shiftManager">Por asignar</strong>
-                        </article>
-                        <article class="info-card">
-                            <span>Fecha de operación</span>
-                            <strong id="operationDate">--</strong>
-                        </article>
-                    </div>
-
-                    <div class="section-heading">
+                    <!-- Reemplaza el banner azul y las 3 tarjetas de turno -->
+                    <div class="dash-head">
                         <div>
-                            <h2>Resumen de actividad</h2>
-                            <p>Actividad registrada con este usuario</p>
+                            <p class="greeting"><span id="welcomeName"></span></p>
+                            <div class="chips">
+                                <span class="chip">Turno <strong id="operatorShift">Matutino</strong></span>
+                                <span class="chip">Responsable <strong id="shiftManager">Por asignar</strong></span>
+                                <!-- La fecha ya aparece arriba a la derecha; se conserva el id por el JS -->
+                                <span class="chip" hidden>Fecha <strong id="operationDate">--</strong></span>
+                            </div>
                         </div>
-                        <button class="btn btn-primary" data-go="registro">
-                            Nuevo Registro +
+                        <button class="btn btn-primary btn-lg" data-go="registro">
+                            <span aria-hidden="true">＋</span> Nuevo registro
                         </button>
                     </div>
 
@@ -115,6 +75,7 @@
                             <div>
                                 <small>Contenedores registrados</small>
                                 <strong id="totalContainers">0</strong>
+                                <em class="stat-hint">Total de este usuario</em>
                             </div>
                         </article>
 
@@ -123,6 +84,7 @@
                             <div>
                                 <small>Fotografías capturadas</small>
                                 <strong id="totalPhotos">0</strong>
+                                <em class="stat-hint">Total de este usuario</em>
                             </div>
                         </article>
 
@@ -131,6 +93,7 @@
                             <div>
                                 <small>Último registro</small>
                                 <strong id="lastRegistration">Sin registros</strong>
+                                <em class="stat-hint" id="lastRegistrationDate"></em>
                             </div>
                         </article>
                     </div>
@@ -138,10 +101,10 @@
                     <div class="card recent-card">
                         <div class="section-heading compact">
                             <div>
-                                <h2>Últimos Movimientos</h2>
+                                <h2>Últimos movimientos</h2>
                             </div>
                             <button class="text-button" data-go="historial">
-                                Ver historial
+                                Ver historial →
                             </button>
                         </div>
 
@@ -151,7 +114,7 @@
                     </div>
                 </section>
 
-                <!-- REGISTRO -->
+                <!-- REGISTRO (sin cambios de estructura) -->
                 <section id="registroView" class="view-section hidden">
                     <div class="section-heading">
                         <div>
@@ -223,34 +186,33 @@
                                 <div id="duplicateMessage" class="message hidden"></div>
                             </div>
 
-
-        <div class="form-group">
-                    <label for="carrier">SCAC</label>
-                            <select id="carrier" required>
-                            <option value="">Selecciona un carrier</option>
-                            <option value="APAD">APAD</option>
-                            <option value="AUEX">CHARGER</option>
-                            <option value="CLIM">CLIM</option>
-                            <option value="DIRO">DIRO</option>
-                            <option value="HLGI">HLGI</option>
-                            <option value="MGHV">MGHV</option>
-                            <option value="PAMT">PAMT</option>
-                            <option value="PLOG">PLOG</option>
-                            <option value="SCDS">SCDS</option>
-                            <option value="TBUD">TBUD</option>
-                            <option value="TWNE">TWNE</option>
-                            <option value="UPDM">UPDM</option>
-                            <option value="VEND">VEND</option>
-                            <option value="GWYP">GWYP</option>
-                            <option value="XCCS">XCCS</option>
-                            <option value="XCHI">XCHI</option>
-                            <option value="XFTR">XFTR</option>
-                            <option value="XGON">XGON</option>
-                            <option value="XMMC">XMMC</option>
-                            <option value="XPON">XPON</option>
-                            <option value="XSUP">XSUP</option>
-                            <option value="XTLE">XTLE</option>
-                            </select>
+                            <div class="form-group">
+                                <label for="carrier">SCAC</label>
+                                <select id="carrier" required>
+                                    <option value="">Selecciona un carrier</option>
+                                    <option value="APAD">APAD</option>
+                                    <option value="AUEX">CHARGER</option>
+                                    <option value="CLIM">CLIM</option>
+                                    <option value="DIRO">DIRO</option>
+                                    <option value="HLGI">HLGI</option>
+                                    <option value="MGHV">MGHV</option>
+                                    <option value="PAMT">PAMT</option>
+                                    <option value="PLOG">PLOG</option>
+                                    <option value="SCDS">SCDS</option>
+                                    <option value="TBUD">TBUD</option>
+                                    <option value="TWNE">TWNE</option>
+                                    <option value="UPDM">UPDM</option>
+                                    <option value="VEND">VEND</option>
+                                    <option value="GWYP">GWYP</option>
+                                    <option value="XCCS">XCCS</option>
+                                    <option value="XCHI">XCHI</option>
+                                    <option value="XFTR">XFTR</option>
+                                    <option value="XGON">XGON</option>
+                                    <option value="XMMC">XMMC</option>
+                                    <option value="XPON">XPON</option>
+                                    <option value="XSUP">XSUP</option>
+                                    <option value="XTLE">XTLE</option>
+                                </select>
                             </div>
 
                             <div class="form-group">
@@ -264,38 +226,33 @@
                                 </select>
                             </div>
 
-<div class="form-group">
-    <label for="yard">PATIO</label>
-    <select id="yard" required>
-        <option value="">Selecciona un patio</option>
-        <option value="T-REX">T-REX</option>
-        <option value="FÓSIL">FÓSIL</option>
-    </select>
-</div>
+                            <div class="form-group">
+                                <label for="yard">PATIO</label>
+                                <select id="yard" required>
+                                    <option value="">Selecciona un patio</option>
+                                    <option value="T-REX">T-REX</option>
+                                    <option value="FÓSIL">FÓSIL</option>
+                                </select>
+                            </div>
 
-<div class="form-group">
-    <label for="location">UBICACIÓN</label>
-    <select id="location" required disabled>
-        <option value="">Primero selecciona un patio</option>
-    </select>
-</div>
+                            <div class="form-group">
+                                <label for="location">UBICACIÓN</label>
+                                <select id="location" required disabled>
+                                    <option value="">Primero selecciona un patio</option>
+                                </select>
+                            </div>
 
-    <div class="form-group">
-    <label for="spot">NÚM DE CAJÓN</label>
+                            <div class="form-group">
+                                <label for="spot">NÚM DE CAJÓN</label>
 
-    <select id="spot" required disabled>
-        <option value="">Primero selecciona patio y ubicación</option>
-    </select>
+                                <select id="spot" required disabled>
+                                    <option value="">Primero selecciona patio y ubicación</option>
+                                </select>
 
-    <small>Selecciona un cajón disponible o sin revisar.</small>
+                                <small>Selecciona un cajón disponible.</small>
+                                
+                            </div>
 
-    <div id="confirmSpotEmptyGroup" class="hidden">
-        <label>
-            <input type="checkbox" id="confirmSpotEmpty">
-            Confirmo que verifiqué físicamente que este cajón está vacío.
-        </label>
-    </div>
-</div>
                             <div class="form-group full-width">
                                 <label for="observations">OBSERVACIONES</label>
                                 <textarea id="observations" rows="3" placeholder="Resumen de discrepancia encontrada"></textarea>
@@ -345,33 +302,32 @@
                         <div id="evidenceMessage" class="message hidden"></div>
                         <div id="evidencePreview" class="evidence-grid"></div>
 
+                        <!-- Evidencia del sello -->
+                        <div id="sealEvidenceSection" class="seal-evidence-section hidden">
 
-                <!-- Evidencia del sello -->
-                <div id="sealEvidenceSection" class="seal-evidence-section hidden">
+                            <div class="evidence-counter">
+                                <strong>Fotografía del sello</strong>
+                                <span>Obligatoria para el status seleccionado.</span>
+                            </div>
 
-                <div class="evidence-counter">
-                    <strong>Fotografía del sello</strong>
-                    <span>Obligatoria para el status seleccionado.</span>
-                </div>
+                            <label class="upload-area" for="sealEvidenceInput">
+                                <span class="upload-icon">＋</span>
+                                <strong>Capturar fotografía del sello</strong>
+                                <small>JPG, PNG o WEBP · Máximo 1 imagen</small>
+                            </label>
 
-                <label class="upload-area" for="sealEvidenceInput">
-                    <span class="upload-icon">＋</span>
-                    <strong>Capturar fotografía del sello</strong>
-                    <small>JPG, PNG o WEBP · Máximo 1 imagen</small>
-                </label>
+                            <input
+                                type="file"
+                                id="sealEvidenceInput"
+                                accept="image/jpeg,image/png,image/webp"
+                                capture="environment"
+                                hidden
+                            >
 
-                    <input
-                        type="file"
-                        id="sealEvidenceInput"
-                        accept="image/jpeg,image/png,image/webp"
-                        capture="environment"
-                        hidden
-                    >
+                            <div id="sealEvidenceMessage" class="message hidden"></div>
+                            <div id="sealEvidencePreview" class="evidence-grid"></div>
 
-                        <div id="sealEvidenceMessage" class="message hidden"></div>
-                        <div id="sealEvidencePreview" class="evidence-grid"></div>
-
-                    </div>
+                        </div>
 
                         <div class="wizard-footer">
                             <button class="btn btn-secondary" id="backToData" type="button">
@@ -413,60 +369,27 @@
                 </section>
 
                 <!-- CONTROL DE SPOTS -->
-<section id="spotsView" class="view-section hidden">
+                <section id="spotsView" class="view-section hidden">
 
-    <div class="section-header">
-        <div>
-            <h2>Control de Spots</h2>
-            <p>Consulta y administra la ocupación de los cajones.</p>
-        </div>
-    </div>
+                    <div class="section-heading">
+                        <div>
+                            <h2>Control de Spots</h2>
+                            <p>Consulta y administra la ocupación de los cajones.</p>
+                        </div>
+                    </div>
 
-    <div id="spotsMessage" class="message hidden"></div>
+                    <div id="spotsMessage" class="message hidden"></div>
 
-    <div id="spotsSummary" class="stats-grid">
-    <div class="stat-card">
-        <span>Total de Spots</span>
-        <strong id="spotsTotal">839</strong>
-    </div>
+                    <!-- Resumen + simbología en una sola barra -->
+                    <div id="spotsSummary" class="spots-bar">
+                        <span class="spots-bar-item">Total <strong id="spotsTotal">839</strong></span>
+                        <span class="spots-bar-item"><i class="sw sw-available"></i>Disponible <strong id="spotsAvailable">0</strong></span>
+                        <span class="spots-bar-item"><i class="sw sw-occupied"></i>Ocupado <strong id="spotsOccupied">0</strong></span>
+                    </div>
+                    <!-- Botones de patio: los genera spots.js -->
+                    <div id="spotsPatioTabs" class="patio-tabs" role="group" aria-label="Patio"></div>
 
-    <div class="stat-card">
-        <span>Ocupados</span>
-        <strong id="spotsOccupied">0</strong>
-    </div>
-
-    <div class="stat-card">
-        <span>Disponibles</span>
-        <strong id="spotsAvailable">0</strong>
-    </div>
-
-    <div class="stat-card">
-        <span>Sin revisar</span>
-        <strong id="spotsUnreviewed">839</strong>
-    </div>
-</div>
-                <div class="card">
-                <h3>Inventario de Spots</h3>
-
-                <div class="form-group">
-                    <label for="spotsPatio">Patio</label>
-                    <select id="spotsPatio">
-                        <option value="">Todos los patios</option>
-                        <option value="T-REX">T-REX</option>
-                        <option value="FÓSIL">FÓSIL</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="spotsArea">Zona o fila</label>
-                <select id="spotsArea">
-                    <option value="">Todas</option>
-                </select>
-                </div>
-
-                    <div id="spotsMap"></div>
-                </div>
-
+                    <div id="spotsMap" class="spots-map"></div>
                 </section>
 
                 <!-- HISTORIAL -->
@@ -474,76 +397,45 @@
                     <div class="section-heading">
                         <div>
                             <h2>Historial de registros</h2>
-                            <p>Consulta los contenedores registrados en el inventario compartido.</p>
+                            <p>Contenedores registrados en el inventario compartido.</p>
                         </div>
-                        <button class="btn btn-primary" data-go="registro">
-                            + Nuevo registro
+                        <button class="btn btn-primary btn-lg" data-go="registro">
+                            <span aria-hidden="true">＋</span> Nuevo registro
                         </button>
                     </div>
 
+                    <!-- Filtros simplificados: Caja, Status y Spot -->
                     <div class="card history-filters">
+                        <div class="history-filter-field grow">
+                            <label for="historyNumber">Número de caja</label>
+                            <input
+                                id="historyNumber"
+                                type="search"
+                                placeholder="Buscar número de caja"
+                            >
+                        </div>
 
-    <div class="history-filter-field">
-        <label for="historyNumber">Número de caja</label>
-        <input
-            id="historyNumber"
-            type="search"
-            placeholder="Buscar número de caja..."
-        >
-    </div>
+                        <div class="history-filter-field">
+                            <label for="historyStatus">Status</label>
+                            <select id="historyStatus">
+                                <option value="">Todos los estados</option>
+                                <option value="Vacío">Vacío</option>
+                                <option value="Cargado Prod">Cargado Prod</option>
+                                <option value="Equipo vacío">Equipo vacío</option>
+                                <option value="Dañado">Con alguna Discrepancia</option>
+                            </select>
+                        </div>
 
-    <div class="history-filter-field">
-        <label for="historyCarrier">Carrier</label>
-        <select id="historyCarrier">
-            <option value="">Todos los carriers</option>
-        </select>
-    </div>
+                        <!-- Spot: lo lee historial.js -->
+                        <div class="history-filter-field">
+                            <label for="historySpot">Spot</label>
+                            <input id="historySpot" type="search" inputmode="numeric" placeholder="Ej. 411">
+                        </div>
 
-    <div class="history-filter-field">
-        <label for="historyStatus">Status</label>
-        <select id="historyStatus">
-            <option value="">Todos los estados</option>
-            <option value="Vacío">Vacío</option>
-            <option value="Cargado Prod">Cargado Prod</option>
-            <option value="Equipo vacío">Equipo vacío</option>
-            <option value="Dañado">Con alguna Discrepancia</option>
-        </select>
-            </div>
-
-                <div class="history-filter-field">
-                    <label for="historyLocation">Ubicación</label>
-                <select id="historyLocation">
-                    <option value="">Todas las ubicaciones</option>
-                </select>
-                </div>
-
-            <div class="history-filter-field">
-                <label for="historyYard">Patio</label>
-                <select id="historyYard">
-                    <option value="">Todos los patios</option>
-                </select>
-                </div>
-
-                <div class="history-filter-field">
-                    <label for="historyDateFrom">Fecha desde</label>
-                    <input id="historyDateFrom" type="date">
-                </div>
-
-                <div class="history-filter-field">
-                    <label for="historyDateTo">Fecha hasta</label>
-                    <input id="historyDateTo" type="date">
-                </div>
-
-                <div class="history-filter-actions">
-                    <button type="button" id="applyHistoryFilters" class="btn btn-primary">
-                        Filtrar
-                    </button>
-
-                    <button type="button" id="clearHistoryFilters" class="table-action">
-                        Limpiar filtros
-                    </button>
-                    </div>
-
+                        <div class="history-filter-actions">
+                            <button type="button" id="applyHistoryFilters" class="btn btn-primary">Busca</button>
+                            <button type="button" id="clearHistoryFilters" class="btn btn-secondary">Borrar</button>
+                        </div>
                     </div>
 
                     <div class="card">
@@ -552,11 +444,13 @@
                         </div>
                     </div>
 
-                    <div id="recordDetail" class="card detail-panel hidden"></div>
+                    <div id="recordDetail" class="detail-modal hidden"></div>
                 </section>
 
             </div>
         </div>
+
+        <footer class="app-footer">Create by KB</footer>
     </main>
 </div>
 

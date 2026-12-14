@@ -44,16 +44,9 @@ export function validarDatosContenedor(datos) {
         errores.push("El número del cajón seleccionado no es válido.");
     }
 
-    if (!["Disponible", "Sin revisar"].includes(datos.spot_estado)) {
-        errores.push("El cajón seleccionado no está disponible.");
-    }
-
-    if (
-        datos.spot_estado === "Sin revisar" &&
-        datos.confirmar_vacio_destino !== true
-    ) {
-        errores.push("Debes confirmar que verificaste físicamente que el cajón está vacío.");
-    }
+    if (datos.spot_estado !== "Disponible") {
+    errores.push("El cajón seleccionado no está disponible.");
+}
 
     return {
         valido: errores.length === 0,
@@ -75,10 +68,7 @@ export function obtenerDatosFormulario() {
         spot_id: selectorSpot?.value || "",
         spot: opcionSpot?.dataset.numero || "",
         spot_estado: opcionSpot?.dataset.estado || "",
-
-        confirmar_vacio_destino:
-            document.querySelector("#confirmSpotEmpty")?.checked === true,
-
+       
         observaciones:
             document.querySelector("#observations")?.value.trim() || ""
     };

@@ -168,7 +168,7 @@ class SpotInventario(db.Model):
     estado = db.Column(
         db.String(30),
         nullable=False,
-        default="Sin revisar"
+        default="Disponible"
     )
 
     # Un contenedor solo puede ocupar un Spot a la vez.

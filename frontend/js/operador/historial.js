@@ -4,6 +4,7 @@ import {
     listarContenedores,
     buscarContenedor,
     editarContenedor,
+    eliminarContenedor
 } from "../api/contenedores.js";
 
 import { prepararFotografias } from "../api/fotos.js";
@@ -42,84 +43,24 @@ function normalizarTexto(valor) {
         .replace(/[\u0300-\u036f]/g, "");
 }
 
-function actualizarOpciones(select, registros, campo, textoInicial) {
-    const valorActual = select.value;
+// ICONOS (SVG en línea, heredan el color del botón)
+const ICONO_VER =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICONO_EDITAR =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+const ICONO_ELIMINAR =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 
-    const valores = [...new Set(
-        registros
-            .map(registro => String(registro[campo] ?? "").trim())
-            .filter(Boolean)
-    )].sort((a, b) => a.localeCompare(b, "es"));
-
-    select.innerHTML = "";
-
-    const opcionInicial = document.createElement("option");
-    opcionInicial.value = "";
-    opcionInicial.textContent = textoInicial;
-    select.appendChild(opcionInicial);
-
-    valores.forEach(valor => {
-        const opcion = document.createElement("option");
-        opcion.value = valor;
-        opcion.textContent = valor;
-        select.appendChild(opcion);
-    });
-
-    if (valores.includes(valorActual)) {
-        select.value = valorActual;
-    }
+function crearPill(estado) {
+    return `
+        <span class="status-pill ${claseEstado(estado)}">
+            ${escaparHTML(estado)}
+        </span>
+    `;
 }
 
-function obtenerFechaISO(registro) {
-    const fecha = String(registro.fecha || "").trim();
-
-    // Formato día/mes/año, por ejemplo 19/11/2026
-    const formatoMX = fecha.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-
-    if (formatoMX) {
-        const [, dia, mes, anio] = formatoMX;
-
-        return `${anio}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
-    }
-
-    // Formato ISO, por ejemplo 2026-11-19
-    const formatoISO = fecha.match(/^(\d{4})-(\d{2})-(\d{2})/);
-
-    if (formatoISO) {
-        return `${formatoISO[1]}-${formatoISO[2]}-${formatoISO[3]}`;
-    }
-
-    // Respaldo por si el registro no tiene fecha visible.
-    const fechaRegistro = String(registro.fechaRegistro || "");
-
-    const respaldoISO = fechaRegistro.match(/^(\d{4})-(\d{2})-(\d{2})/);
-
-    return respaldoISO
-        ? `${respaldoISO[1]}-${respaldoISO[2]}-${respaldoISO[3]}`
-        : "";
-}
-
-function formatearUltimaModificacion(fecha) {
-    if (!fecha) {
-        return "Sin modificaciones";
-    }
-
-    const fechaModificacion = new Date(fecha);
-
-    if (Number.isNaN(fechaModificacion.getTime())) {
-        return "Sin modificaciones";
-    }
-
-    return fechaModificacion.toLocaleString("es-MX", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false
-    });
-}
-
+// TABLA DEL HISTORIAL
+// Columnas: CAJA, CARRIER, STATUS, PATIO, UBICACIÓN, SPOT, ACCIONES
 function crearTabla(registros) {
     if (registros.length === 0) {
         return '<p class="empty-state">No se encontraron registros.</p>';
@@ -127,42 +68,35 @@ function crearTabla(registros) {
 
     const filas = registros.map(registro => `
         <tr>
-            <td><strong>${escaparHTML(registro.numero)}</strong></td>
+            <td>${escaparHTML(registro.numero)}</td>
             <td>${escaparHTML(registro.carrier)}</td>
-            <td>
-                <span class="status-pill ${claseEstado(registro.estado)}">
-                    ${escaparHTML(registro.estado)}
-                </span>
-            </td>
-            <td>${escaparHTML(registro.ubicacion)}</td>
-            <td>${escaparHTML(registro.spot || "Sin Spot")}</td>
+            <td>${crearPill(registro.estado)}</td>
             <td>${escaparHTML(registro.patio)}</td>
+            <td>${escaparHTML(registro.ubicacion)}</td>
+            <td><strong>${escaparHTML(registro.spot || "Sin Spot")}</strong></td>
             <td>
-            ${escaparHTML(registro.fecha)}
-            ${escaparHTML(registro.hora)}
-</td>
-<td>
-    ${escaparHTML(
-        formatearUltimaModificacion(registro.ultimaModificacion)
-    )}
-</td>
-        <td>
-    <div class="inventory-actions">
+                <div class="inventory-actions">
                     <button
                         type="button"
-                        class="table-action"
+                        class="table-action icon-btn"
                         data-detail="${escaparHTML(registro.id)}"
-                    >
-                        Consultar
-                    </button>
+                        aria-label="Consultar ${escaparHTML(registro.numero)}"
+                        title="Consultar"
+                    >${ICONO_VER}</button>
                     <button
                         type="button"
-                        class="table-action"
+                        class="table-action icon-btn"
                         data-edit="${escaparHTML(registro.id)}"
-                    >
-                        Editar
-                    </button>
-                   
+                        aria-label="Editar ${escaparHTML(registro.numero)}"
+                        title="Editar"
+                    >${ICONO_EDITAR}</button>
+                    <button
+                        type="button"
+                        class="table-action icon-btn"
+                        data-delete="${escaparHTML(registro.id)}"
+                        aria-label="Eliminar ${escaparHTML(registro.numero)}"
+                        title="Eliminar"
+                    >${ICONO_ELIMINAR}</button>
                 </div>
             </td>
         </tr>
@@ -175,11 +109,9 @@ function crearTabla(registros) {
                     <th>CAJA</th>
                     <th>CARRIER</th>
                     <th>STATUS</th>
+                    <th>PATIO</th>
                     <th>UBICACIÓN</th>
                     <th>SPOT</th>
-                    <th>PATIO</th>
-                    <th>FECHA</th>
-                    <th>ÚLTIMA MODIFICACIÓN</th>
                     <th>ACCIONES</th>
                 </tr>
             </thead>
@@ -188,73 +120,30 @@ function crearTabla(registros) {
     `;
 }
 
-    export async function renderizarHistorial(forzarActualizacion = true) {
+export async function renderizarHistorial(forzarActualizacion = true) {
     if (registrosHistorial === null || forzarActualizacion) {
         registrosHistorial = await listarContenedores();
     }
 
     const registros = registrosHistorial;
 
-    actualizarOpciones(
-        $("#historyCarrier"),
-        registros,
-        "carrier",
-        "Todos los carriers"
-    );
-
-    actualizarOpciones(
-        $("#historyLocation"),
-        registros,
-        "ubicacion",
-        "Todas las ubicaciones"
-    );
-
-    actualizarOpciones(
-        $("#historyYard"),
-        registros,
-        "patio",
-        "Todos los patios"
-    );
-
+    // Filtros: Número de caja, Status y Spot
     const numero = normalizarTexto($("#historyNumber").value);
-    const carrier = $("#historyCarrier").value;
     const estado = $("#historyStatus").value;
-    const ubicacion = $("#historyLocation").value;
-    const patio = $("#historyYard").value;
-    const fechaDesde = $("#historyDateFrom").value;
-    const fechaHasta = $("#historyDateTo").value;
+    const spotTexto = $("#historySpot").value.trim();
+    const spotBuscado = spotTexto === "" ? null : Number(spotTexto);
 
     const filtrados = registros.filter(registro => {
         const coincideNumero = normalizarTexto(registro.numero)
             .includes(numero);
 
-        const coincideCarrier = !carrier ||
-            registro.carrier === carrier;
-
         const coincideEstado = !estado ||
             registro.estado === estado;
 
-        const coincideUbicacion = !ubicacion ||
-            registro.ubicacion === ubicacion;
+        const coincideSpot = spotBuscado === null ||
+            Number(registro.spot) === spotBuscado;
 
-        const coincidePatio = !patio ||
-            registro.patio === patio;
-
-        const fechaRegistro = obtenerFechaISO(registro);
-
-        const coincideDesde = !fechaDesde ||
-            (fechaRegistro && fechaRegistro >= fechaDesde);
-
-        const coincideHasta = !fechaHasta ||
-            (fechaRegistro && fechaRegistro <= fechaHasta);
-
-        return coincideNumero &&
-            coincideCarrier &&
-            coincideEstado &&
-            coincideUbicacion &&
-            coincidePatio &&
-            coincideDesde &&
-            coincideHasta;
+        return coincideNumero && coincideEstado && coincideSpot;
     });
 
     // Calcular páginas
@@ -274,7 +163,6 @@ function crearTabla(registros) {
 
     const registrosPagina = filtrados.slice(inicio, fin);
 
-    // Mostrar únicamente los registros de la página actual
     $("#historyRecords").innerHTML = crearTabla(registrosPagina);
 
     // Crear el espacio de paginación si todavía no existe
@@ -291,8 +179,7 @@ function crearTabla(registros) {
         );
     }
 
-    // No mostrar controles si no se necesitan
-    if (totalPaginas <= 1) {
+    if (totalRegistros === 0) {
         paginacion.innerHTML = "";
         paginacion.classList.add("hidden");
         return;
@@ -303,12 +190,8 @@ function crearTabla(registros) {
     const primerRegistro = inicio + 1;
     const ultimoRegistro = Math.min(fin, totalRegistros);
 
-    paginacion.innerHTML = `
-        <span class="history-pagination-info">
-            Mostrando ${primerRegistro}–${ultimoRegistro}
-            de ${totalRegistros} cajas
-        </span>
-
+    // Los botones de página solo aparecen si hay más de una página
+    const controles = totalPaginas > 1 ? `
         <div class="history-pagination-controls">
             <button
                 type="button"
@@ -334,6 +217,14 @@ function crearTabla(registros) {
                 &#8594;
             </button>
         </div>
+    ` : "";
+
+    paginacion.innerHTML = `
+        <span class="history-pagination-info">
+            Mostrando ${primerRegistro}–${ultimoRegistro}
+            de ${totalRegistros} cajas
+        </span>
+        ${controles}
     `;
 }
 
@@ -351,15 +242,11 @@ export async function renderizarRecientes(registrosExternos = null) {
 
     const filas = registros.map(registro => `
         <tr>
-            <td><strong>${escaparHTML(registro.numero)}</strong></td>
+            <td>${escaparHTML(registro.numero)}</td>
             <td>${escaparHTML(registro.carrier)}</td>
-            <td>
-                <span class="status-pill ${claseEstado(registro.estado)}">
-                    ${escaparHTML(registro.estado)}
-                </span>
-            </td>
+            <td>${crearPill(registro.estado)}</td>
             <td>${escaparHTML(registro.ubicacion)}</td>
-            <td>${escaparHTML(registro.spot || "Sin Spot")}</td>
+            <td><strong>${escaparHTML(registro.spot || "Sin Spot")}</strong></td>
             <td>${escaparHTML(registro.hora)}</td>
         </tr>
     `).join("");
@@ -382,8 +269,31 @@ export async function renderizarRecientes(registrosExternos = null) {
 }
 
 // ----------------------------------
-// DETALLE DEL CONTENEDOR
+// DETALLE DEL CONTENEDOR (se abre como ventana emergente por CSS)
 // ----------------------------------
+
+function dato(titulo, valor) {
+    return `
+        <div class="detail-fact">
+            <small>${escaparHTML(titulo)}</small>
+            <strong>${escaparHTML(valor)}</strong>
+        </div>
+    `;
+}
+
+function crearFoto(foto, alt, nombreRespaldo) {
+    return `
+        <div class="detail-photo-item">
+            <img src="${escaparHTML(foto.data)}" alt="${escaparHTML(alt)}">
+            <div class="detail-photo-caption">
+                <small>${escaparHTML(foto.nombre || nombreRespaldo)}</small>
+                <button type="button" class="table-action" data-zoom>
+                    Ampliar
+                </button>
+            </div>
+        </div>
+    `;
+}
 
 export async function mostrarDetalle(id) {
     // Buscar primero en los registros que ya están cargados en memoria.
@@ -401,96 +311,114 @@ export async function mostrarDetalle(id) {
 
     contenedor.classList.remove("hidden");
 
-    const campos = [
-        ["Número", registro.numero],
-        ["Carrier", registro.carrier],
-        ["Status", registro.estado],
-        ["Ubicación", registro.ubicacion],
-        ["Número de Spot", registro.spot || "Sin Spot"],
-        ["Patio", registro.patio],
-        ["Operador", registro.operador],
-        ["Fecha", registro.fecha],
-        ["Hora", registro.hora],
-        ["Observaciones", registro.observaciones || "Sin observaciones"]
-    ];
-
-    const contenido = campos.map(([titulo, valor]) => `
-        <div class="confirmation-item">
-            <small>${escaparHTML(titulo)}</small>
-            <strong>${escaparHTML(valor)}</strong>
-        </div>
-    `).join("");
-
     const fotografias = registro.fotografias || [];
 
-    const fotos = fotografias.map((foto, indice) => `
-        <div class="detail-photo-item">
-            <img
-                src="${escaparHTML(foto.data)}"
-                alt="Evidencia ${indice + 1} de ${escaparHTML(registro.numero)}"
-            >
-            <small>
-                ${escaparHTML(foto.nombre || `Fotografía ${indice + 1}`)}
-            </small>
-        </div>
-    `).join("");
+    const fotos = fotografias.map((foto, indice) =>
+        crearFoto(
+            foto,
+            `Evidencia ${indice + 1} de ${registro.numero}`,
+            `Fotografía ${indice + 1}`
+        )
+    ).join("");
 
     const fotoSello = registro.fotografiaSello
-        ? `
-            <div class="detail-photo-item">
-                <img
-                    src="${escaparHTML(registro.fotografiaSello.data)}"
-                    alt="Fotografía del sello de ${escaparHTML(registro.numero)}"
-                >
-                <small>
-                    ${escaparHTML(
-                        registro.fotografiaSello.nombre ||
-                        "Fotografía del sello"
-                    )}
-                </small>
-            </div>
-        `
+        ? crearFoto(
+            registro.fotografiaSello,
+            `Fotografía del sello de ${registro.numero}`,
+            "Fotografía del sello"
+        )
         : '<p class="empty-state">No se registró fotografía del sello.</p>';
 
     contenedor.innerHTML = `
-    <div class="detail-heading">
-        <h3>Detalle de ${escaparHTML(registro.numero)}</h3>
+        <div class="detail-modal-box" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+            <header class="modal-head">
+                <div class="modal-head-main">
+                    <span class="mode-badge mode-view">Consulta</span>
+                    <div>
+                        <small class="detail-kicker">Caja</small>
+                        <h3 id="detailTitle" class="detail-number">${escaparHTML(registro.numero)}</h3>
+                    </div>
+                    ${crearPill(registro.estado)}
+                </div>
+                <button type="button" class="back-btn" data-close-detail>← Volver al historial</button>
+            </header>
 
-        <button
-            type="button"
-            class="detail-toggle-button"
-            data-close-detail
-        >
-            Cerrar ↑
-        </button>
-    </div>
+            <div class="modal-body">
+                <div class="detail-columns">
+                    <section class="detail-block">
+                        <h4>Ubicación en patio</h4>
+                        <div class="detail-facts">
+                            ${dato("Carrier", registro.carrier)}
+                            ${dato("Patio", registro.patio)}
+                            ${dato("Ubicación", registro.ubicacion)}
+                            ${dato("Spot", registro.spot || "Sin Spot")}
+                        </div>
 
-        <div class="confirmation-grid">
-            ${contenido}
-        </div>
+                        <h4>Registro</h4>
+                        <div class="detail-facts detail-facts-small">
+                            ${dato("Operador", registro.operador)}
+                            ${dato("Fecha y hora", `${registro.fecha || ""} ${registro.hora || ""}`.trim())}
+                        </div>
 
-        <h4>
-            Evidencias fotográficas (${fotografias.length})
-        </h4>
+                        <div class="confirmation-item">
+                            <small>Observaciones</small>
+                            <strong>${escaparHTML(registro.observaciones || "Sin observaciones")}</strong>
+                        </div>
+                    </section>
 
-        <div class="detail-photos">
-            ${fotos || '<p class="empty-state">Sin fotografías generales.</p>'}
-        </div>
+                    <section class="detail-block">
+                        <h4>Evidencias fotográficas (${fotografias.length})</h4>
+                        <div class="detail-photos">
+                            ${fotos || '<p class="empty-state">Sin fotografías generales.</p>'}
+                        </div>
 
-        <h4>Fotografía del sello</h4>
+                        <h4>Fotografía del sello</h4>
+                        <div class="detail-photos">
+                            ${fotoSello}
+                        </div>
+                    </section>
+                </div>
+            </div>
 
-        <div class="detail-photos">
-            ${fotoSello}
+            <footer class="modal-foot">
+                <span class="modal-foot-hint">Estás en modo consulta: no se puede modificar nada aquí.</span>
+                <button type="button" class="btn btn-secondary" data-close-detail>Cerrar</button>
+                <button type="button" class="btn btn-primary" data-edit="${escaparHTML(registro.id)}">
+                    ${ICONO_EDITAR} Editar registro
+                </button>
+            </footer>
         </div>
     `;
 
-
-    contenedor.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-    });
+    contenedor.querySelector(".modal-body").scrollTop = 0;
 }
 
+// ----------------------------------
+// AMPLIAR FOTOGRAFÍA
+// ----------------------------------
+
+function ampliarFoto(src, alt) {
+    const capa = document.createElement("div");
+    capa.className = "lightbox";
+    capa.setAttribute("role", "dialog");
+    capa.setAttribute("aria-modal", "true");
+    capa.setAttribute("aria-label", alt || "Fotografía");
+
+    const imagen = document.createElement("img");
+    imagen.src = src;
+    imagen.alt = alt || "";
+
+    const cerrar = document.createElement("button");
+    cerrar.type = "button";
+    cerrar.className = "btn btn-secondary lightbox-close";
+    cerrar.textContent = "Cerrar";
+
+    capa.append(imagen, cerrar);
+    capa.addEventListener("click", () => capa.remove());
+
+    document.body.appendChild(capa);
+    cerrar.focus();
+}
 
 // ----------------------------------
 // EDITAR REGISTRO - OPERADOR
@@ -570,7 +498,7 @@ function renderizarFotosEdicion() {
                  alt="Fotografía general">
             <small>${escaparHTML(foto.nombre || "Fotografía")}</small>
             <button type="button"
-                    class="table-action"
+                    class="table-action danger"
                     data-remove-general="${foto.origen}:${foto.indice}">
                 Quitar
             </button>
@@ -586,7 +514,7 @@ function renderizarFotosEdicion() {
                      alt="Fotografía del sello">
                 <small>${escaparHTML(sello.nombre || "Fotografía del sello")}</small>
                 <button type="button"
-                        class="table-action"
+                        class="table-action danger"
                         data-remove-seal>
                     Quitar sello
                 </button>
@@ -612,7 +540,7 @@ function renderizarFotosEdicion() {
     }
 }
 
-async function mostrarEditor(id) {
+async function mostrarEditor(id, origen = "tabla") {
     const registro = registrosHistorial?.find(
         item => String(item.id) === String(id)
     ) || await buscarContenedor(id);
@@ -624,6 +552,7 @@ async function mostrarEditor(id) {
 
     edicionActual = {
         id: registro.id,
+        origen,
         registro,
         fotografias: [...(registro.fotografias || [])],
         nuevasFotografias: [],
@@ -634,12 +563,22 @@ async function mostrarEditor(id) {
     const detalle = $("#recordDetail");
     const ubicaciones = UBICACIONES_EDICION[registro.patio] || [];
 
-    const opcionesCarrier = CARRIERS_EDICION.map(carrier => `
-    <option value="${escaparHTML(carrier.value)}"
-        ${registro.carrier === carrier.value && carrier.label === "EXPRESS" ? "selected" : ""}>
-        ${escaparHTML(carrier.label)}
-    </option>
-`).join("");
+    // CORRECCIÓN: antes solo se marcaba "selected" si la etiqueta era "EXPRESS",
+    // así que al editar cualquier otro carrier el select quedaba vacío.
+    // Ahora se marca la primera opción cuyo valor coincide con el del registro.
+    let carrierMarcado = false;
+
+    const opcionesCarrier = CARRIERS_EDICION.map(carrier => {
+        const marcar = !carrierMarcado && registro.carrier === carrier.value;
+        if (marcar) carrierMarcado = true;
+
+        return `
+            <option value="${escaparHTML(carrier.value)}"
+                ${marcar ? "selected" : ""}>
+                ${escaparHTML(carrier.label)}
+            </option>
+        `;
+    }).join("");
 
     const opcionesUbicacion = ubicaciones.map(ubicacion => `
         <option value="${escaparHTML(ubicacion)}"
@@ -651,106 +590,132 @@ async function mostrarEditor(id) {
     detalle.classList.remove("hidden");
 
     detalle.innerHTML = `
-        <div class="detail-heading">
-            <h3>Editar contenedor ${escaparHTML(registro.numero)}</h3>
-            <button type="button"
-                    class="detail-toggle-button"
-                    data-close-detail>
-                Cerrar
-            </button>
-        </div>
-
-        <form id="editContainerForm">
-            <div class="form-grid">
-
-                <div class="form-group full-width">
-                    <label>Número de contenedor</label>
-                    <input type="text"
-                           value="${escaparHTML(registro.numero)}"
-                           disabled>
-                    <small>El número de contenedor no se puede modificar.</small>
+        <form id="editContainerForm" class="detail-modal-box mode-edit" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+            <header class="modal-head">
+                <div class="modal-head-main">
+                    <span class="mode-badge mode-edit-badge">Editando</span>
+                    <div>
+                        <small class="detail-kicker">Caja</small>
+                        <h3 id="detailTitle" class="detail-number">${escaparHTML(registro.numero)}</h3>
+                    </div>
+                    ${crearPill(registro.estado)}
                 </div>
+                <button type="button" class="back-btn" data-cancel-edit>← Volver sin guardar</button>
+            </header>
 
-                <div class="form-group">
-                    <label for="editCarrier">Carrier *</label>
-                    <select id="editCarrier" required>
-                        <option value="">Selecciona un carrier</option>
-                        ${opcionesCarrier}
-                    </select>
-                </div>
+            <div class="modal-body">
+                <p class="edit-notice">
+                    <strong>Modo edición.</strong>
+                    Los cambios no se guardan hasta que presiones «Guardar cambios».
+                </p>
 
-                <div class="form-group">
-                    <label for="editStatus">Status *</label>
-                    <select id="editStatus" required>
-                        <option value="Vacío" ${registro.estado === "Vacío" ? "selected" : ""}>Vacío</option>
-                        <option value="Cargado Prod" ${registro.estado === "Cargado Prod" ? "selected" : ""}>Cargado Prod</option>
-                        <option value="Equipo vacío" ${registro.estado === "Equipo vacío" ? "selected" : ""}>Equipo vacío</option>
-                        <option value="Dañado" ${registro.estado === "Dañado" ? "selected" : ""}>Con alguna Discrepancia</option>
-                    </select>
-                </div>
+                <section class="edit-section">
+                    <h4>Datos del contenedor</h4>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Número de contenedor</label>
+                            <input type="text"
+                                   value="${escaparHTML(registro.numero)}"
+                                   disabled>
+                            <small>El número de contenedor no se puede modificar.</small>
+                        </div>
 
-                <div class="form-group">
-                    <label for="editYard">Patio *</label>
-                    <select id="editYard" required>
-                        <option value="T-REX" ${registro.patio === "T-REX" ? "selected" : ""}>T-REX</option>
-                        <option value="FÓSIL" ${registro.patio === "FÓSIL" ? "selected" : ""}>FÓSIL</option>
-                    </select>
-                </div>
+                        <div class="form-group">
+                            <label for="editCarrier">Carrier</label>
+                            <select id="editCarrier">
+                                <option value="">Conservar Carrier actual</option>
+                                ${opcionesCarrier}
+                            </select>
+                        </div>
 
-                <div class="form-group">
-                    <label for="editLocation">Ubicación *</label>
-                    <select id="editLocation" required>
-                        ${opcionesUbicacion}
-                    </select>
-                </div>
+                        <div class="form-group">
+                            <label for="editStatus">Status *</label>
+                            <select id="editStatus" required>
+                                <option value="Vacío" ${registro.estado === "Vacío" ? "selected" : ""}>Vacío</option>
+                                <option value="Cargado Prod" ${registro.estado === "Cargado Prod" ? "selected" : ""}>Cargado Prod</option>
+                                <option value="Equipo vacío" ${registro.estado === "Equipo vacío" ? "selected" : ""}>Equipo vacío</option>
+                                <option value="Dañado" ${registro.estado === "Dañado" ? "selected" : ""}>Con alguna Discrepancia</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
 
-                <div class="form-group">
-                    <label for="editSpot">Número de Spot *</label>
-                    <input id="editSpot"
-                           type="number"
-                           min="1"
-                           step="1"
-                           value="${escaparHTML(registro.spot ?? "")}"
-                           required>
-                </div>
+                <section class="edit-section">
+                    <h4>Ubicación en patio</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editYard">Patio *</label>
+                            <select id="editYard" required>
+                                <option value="T-REX" ${registro.patio === "T-REX" ? "selected" : ""}>T-REX</option>
+                                <option value="FÓSIL" ${registro.patio === "FÓSIL" ? "selected" : ""}>FÓSIL</option>
+                            </select>
+                        </div>
 
-                <div class="form-group full-width">
-                    <label for="editObservations">Observaciones</label>
-                    <textarea id="editObservations"
-                              rows="3">${escaparHTML(registro.observaciones || "")}</textarea>
-                </div>
+                        <div class="form-group">
+                            <label for="editLocation">Ubicación *</label>
+                            <select id="editLocation" required>
+                                ${opcionesUbicacion}
+                            </select>
+                        </div>
 
-                <div class="form-group full-width">
-                    <h4>Fotografías generales</h4>
-                    <p id="editPhotoCounter"></p>
+                        <div class="form-group">
+                            <label for="editSpot">Número de Spot *</label>
+                            <input id="editSpot"
+                                   type="number"
+                                   min="1"
+                                   step="1"
+                                   value="${escaparHTML(registro.spot ?? "")}"
+                                   required>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="edit-section">
+                    <h4>Observaciones</h4>
+                    <div class="form-group">
+                        <label for="editObservations" class="sr-only">Observaciones</label>
+                        <textarea id="editObservations"
+                                  rows="3"
+                                  placeholder="Escribe aquí si hay algo que reportar">${escaparHTML(registro.observaciones || "")}</textarea>
+                    </div>
+                </section>
+
+                <section class="edit-section">
+                    <h4>Fotografías</h4>
+
+                    <div class="edit-photos-head">
+                        <strong>Evidencias generales</strong>
+                        <span id="editPhotoCounter"></span>
+                    </div>
                     <div id="editGeneralPhotos" class="detail-photos"></div>
-                    <label for="editGeneralFiles">Agregar fotografías</label>
+                    <label class="btn btn-secondary file-btn" for="editGeneralFiles">＋ Agregar fotografías</label>
                     <input id="editGeneralFiles"
                            type="file"
                            accept="image/jpeg,image/png,image/webp"
-                           multiple>
-                </div>
+                           multiple
+                           hidden>
 
-                <div class="form-group full-width">
-                    <h4>Fotografía del sello</h4>
+                    <div class="edit-photos-head edit-photos-sello">
+                        <strong>Fotografía del sello</strong>
+                        <span>Obligatoria para Cargado Prod, Equipo vacío y Dañado.</span>
+                    </div>
                     <div id="editSealPhoto" class="detail-photos"></div>
-                    <label for="editSealFile">Agregar o reemplazar fotografía del sello</label>
+                    <label class="btn btn-secondary file-btn" for="editSealFile">＋ Agregar o reemplazar sello</label>
                     <input id="editSealFile"
                            type="file"
-                           accept="image/jpeg,image/png,image/webp">
-                    <small>Obligatoria para Cargado Prod, Equipo vacío y Dañado.</small>
-                </div>
+                           accept="image/jpeg,image/png,image/webp"
+                           hidden>
+                </section>
 
-                <div class="form-group full-width">
-                    <small>
-                        Registro original: ${escaparHTML(registro.operador || "Sin operador")}
-                        · ${escaparHTML(registro.fecha || "")}
-                        · ${escaparHTML(registro.hora || "")}
-                    </small>
-                </div>
+                <p class="edit-original">
+                    Registro original: ${escaparHTML(registro.operador || "Sin operador")}
+                    · ${escaparHTML(registro.fecha || "")}
+                    · ${escaparHTML(registro.hora || "")}
+                </p>
             </div>
 
-            <div class="wizard-footer">
+            <footer class="modal-foot">
+                <div id="editMessage" class="message hidden"></div>
                 <button type="button"
                         class="btn btn-secondary"
                         data-cancel-edit>
@@ -761,18 +726,13 @@ async function mostrarEditor(id) {
                         id="saveContainerEdit">
                     Guardar cambios
                 </button>
-            </div>
-
-            <div id="editMessage" class="message hidden"></div>
+            </footer>
         </form>
     `;
 
     renderizarFotosEdicion();
 
-    detalle.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-    });
+    detalle.querySelector(".modal-body").scrollTop = 0;
 }
 
 
@@ -784,7 +744,8 @@ async function guardarEdicion(event) {
     const boton = $("#saveContainerEdit");
     const mensaje = $("#editMessage");
 
-    const carrier = $("#editCarrier").value.trim();
+    const carrierSeleccionado = $("#editCarrier").value.trim();
+    const carrier = carrierSeleccionado || edicionActual.registro.carrier;
     const estado = $("#editStatus").value;
     const patio = $("#editYard").value;
     const ubicacion = $("#editLocation").value;
@@ -792,9 +753,9 @@ async function guardarEdicion(event) {
     const observaciones = $("#editObservations").value.trim();
 
     // Validar campos obligatorios.
-    if (!carrier || !estado || !patio || !ubicacion || !spotTexto) {
+    if (!estado || !patio || !ubicacion || !spotTexto) {
         mensaje.textContent = "Completa todos los campos obligatorios.";
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
         return;
     }
 
@@ -808,7 +769,7 @@ async function guardarEdicion(event) {
 
     if (!estadosPermitidos.includes(estado)) {
         mensaje.textContent = "El Status seleccionado no es válido.";
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
         return;
     }
 
@@ -817,7 +778,7 @@ async function guardarEdicion(event) {
 
     if (!ubicacionesPermitidas.includes(ubicacion)) {
         mensaje.textContent = "La ubicación no corresponde al patio seleccionado.";
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
         return;
     }
 
@@ -826,7 +787,7 @@ async function guardarEdicion(event) {
 
     if (!Number.isInteger(spot) || spot <= 0) {
         mensaje.textContent = "El Spot debe ser un número entero mayor que cero.";
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
         return;
     }
 
@@ -838,7 +799,7 @@ async function guardarEdicion(event) {
 
     if (fotografias.length < 1 || fotografias.length > 5) {
         mensaje.textContent = "Debes conservar entre 1 y 5 fotografías generales.";
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
         return;
     }
 
@@ -848,7 +809,7 @@ async function guardarEdicion(event) {
     if (requiereSelloEdicion(estado) && !sello) {
         mensaje.textContent =
             "El Status seleccionado requiere una fotografía del sello.";
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
         return;
     }
 
@@ -868,25 +829,25 @@ async function guardarEdicion(event) {
     try {
         boton.disabled = true;
         boton.textContent = "Guardando...";
-        mensaje.classList.add("hidden");
+        mensaje.className = "message hidden";
         mensaje.textContent = "";
 
         const id = edicionActual.id;
         // Guardar y recibir el registro actualizado desde el servidor.
         const registroActualizado = await editarContenedor(id, datos);
-        // Actualizar el registro en memoria, sin volver a descargar los 933 registros.
-            if (registroActualizado && Array.isArray(registrosHistorial)) {
+        // Actualizar el registro en memoria, sin volver a descargar todos los registros.
+        if (registroActualizado && Array.isArray(registrosHistorial)) {
             const indice = registrosHistorial.findIndex(
                 registro => String(registro.id) === String(id)
             );
-           if (indice >= 0) {
-            registrosHistorial[indice] = registroActualizado;
-        } else {
-            registrosHistorial.push(registroActualizado);
+            if (indice >= 0) {
+                registrosHistorial[indice] = registroActualizado;
+            } else {
+                registrosHistorial.push(registroActualizado);
             }
         }
-            // Cerrar el editor y actualizar la pantalla usando los datos en memoria.
-            edicionActual = null;
+        // Cerrar el editor y actualizar la pantalla usando los datos en memoria.
+        edicionActual = null;
 
         await renderizarHistorial(false);
         await renderizarRecientes();
@@ -899,8 +860,7 @@ async function guardarEdicion(event) {
 
         mensaje.textContent =
             error.message || "No fue posible guardar los cambios.";
-
-        mensaje.classList.remove("hidden");
+        mensaje.className = "message error";
 
         boton.disabled = false;
         boton.textContent = "Guardar cambios";
@@ -912,44 +872,91 @@ async function guardarEdicion(event) {
 // ----------------------------------
 
 export function inicializarHistorial() {
-    $("#applyHistoryFilters").addEventListener("click", () => {
-    paginaActual = 1;
+    function buscar() {
+        paginaActual = 1;
 
-   renderizarHistorial(false).catch(error => {
-    console.error("Error al filtrar registros:", error);
-    });
+        renderizarHistorial(false).catch(error => {
+            console.error("Error al filtrar registros:", error);
+        });
+    }
+
+    // Botón "Busca", tecla Enter en los campos y cambio de Status
+    $("#applyHistoryFilters").addEventListener("click", buscar);
+    $("#historyStatus").addEventListener("change", buscar);
+
+    ["#historyNumber", "#historySpot"].forEach(selector => {
+        $(selector).addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                buscar();
+            }
+        });
     });
 
+    // Botón "Borrar"
     $("#clearHistoryFilters").addEventListener("click", () => {
-    $("#historyNumber").value = "";
-    $("#historyCarrier").value = "";
-    $("#historyStatus").value = "";
-    $("#historyLocation").value = "";
-    $("#historyYard").value = "";
-    $("#historyDateFrom").value = "";
-    $("#historyDateTo").value = "";
+        $("#historyNumber").value = "";
+        $("#historyStatus").value = "";
+        $("#historySpot").value = "";
 
-    paginaActual = 1;
-
-    renderizarHistorial(false).catch(error => {
-    console.error("Error al limpiar filtros:", error);
-    });
+        buscar();
     });
 
     $("#historialView").addEventListener("click", event => {
-    const botonPagina = event.target.closest("[data-history-page]");
+        const botonPagina = event.target.closest("[data-history-page]");
 
-    if (!botonPagina || botonPagina.disabled) return;
+        if (!botonPagina || botonPagina.disabled) return;
 
-    paginaActual = Number(botonPagina.dataset.historyPage);
+        paginaActual = Number(botonPagina.dataset.historyPage);
 
-    renderizarHistorial(false).catch(error => {
-        console.error("Error al cambiar de página:", error);
+        renderizarHistorial(false).catch(error => {
+            console.error("Error al cambiar de página:", error);
+        });
     });
-    });
 
+    $("#historyRecords").addEventListener("click", event => {
+    const botonEliminar = event.target.closest("[data-delete]");
 
-$("#historyRecords").addEventListener("click", event => {
+    if (botonEliminar) {
+        const id = botonEliminar.dataset.delete;
+
+        const registro = registrosHistorial?.find(
+            item => String(item.id) === String(id)
+        );
+
+        if (!registro) {
+            window.alert("No se encontró el contenedor seleccionado.");
+            return;
+        }
+
+        const confirmar = window.confirm(
+            `¿Eliminar definitivamente el contenedor ${registro.numero} ` +
+            `(Carrier: ${registro.carrier})?\n\n` +
+            "Esta acción no se puede deshacer."
+        );
+
+        if (!confirmar) return;
+
+        botonEliminar.disabled = true;
+
+        eliminarContenedor(id, "Operador", "Operador")
+            .then(async resultado => {
+                await renderizarHistorial(true);
+
+                window.alert(
+                    resultado.mensaje ||
+                    "Contenedor eliminado correctamente."
+                );
+            })
+            .catch(error => {
+                console.error("Error al eliminar contenedor:", error);
+                window.alert(error.message);
+                botonEliminar.disabled = false;
+            });
+
+        return;
+    }
+
     const botonDetalle = event.target.closest("[data-detail]");
 
     if (botonDetalle) {
@@ -971,108 +978,184 @@ $("#historyRecords").addEventListener("click", event => {
     }
 });
 
-const panelDetalle = $("#recordDetail");
+    const panelDetalle = $("#recordDetail");
 
-panelDetalle.addEventListener("click", event => {
-    const botonCerrar = event.target.closest("[data-close-detail]");
-    const botonCancelar = event.target.closest("[data-cancel-edit]");
-    const botonQuitarFoto = event.target.closest("[data-remove-general]");
-    const botonQuitarSello = event.target.closest("[data-remove-seal]");
-
-    if (botonCerrar || botonCancelar) {
+    function cerrarPanel() {
         edicionActual = null;
         panelDetalle.classList.add("hidden");
         panelDetalle.innerHTML = "";
-        return;
     }
 
-    if (botonQuitarFoto && edicionActual) {
-        const [origen, indiceTexto] = botonQuitarFoto.dataset.removeGeneral.split(":");
-        const indice = Number(indiceTexto);
+    // Cancelar la edición: si se abrió desde la consulta, regresa a ella
+    function cancelarEdicion() {
+        const id = edicionActual?.id;
+        const volver = edicionActual?.origen === "detalle";
 
-        if (origen === "existente") {
-            edicionActual.fotografias.splice(indice, 1);
-        } else if (origen === "nueva") {
-            edicionActual.nuevasFotografias.splice(indice, 1);
+        edicionActual = null;
+
+        if (volver && id !== undefined) {
+            mostrarDetalle(id).catch(error => {
+                console.error("Error al volver a la consulta:", error);
+                cerrarPanel();
+            });
+        } else {
+            cerrarPanel();
+        }
+    }
+
+    // Escape cierra primero la foto ampliada y luego el panel
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+
+        const capa = document.querySelector(".lightbox");
+
+        if (capa) {
+            capa.remove();
+            return;
         }
 
-        renderizarFotosEdicion();
-        return;
-    }
+        if (panelDetalle.classList.contains("hidden")) return;
 
-    if (botonQuitarSello && edicionActual) {
-        edicionActual.sello = null;
-        edicionActual.nuevoSello = null;
-        renderizarFotosEdicion();
-    }
-});
-
-panelDetalle.addEventListener("change", async event => {
-    if (!edicionActual) return;
-
-    if (event.target.id === "editYard") {
-        const patio = event.target.value;
-        const ubicacion = $("#editLocation");
-        const opciones = UBICACIONES_EDICION[patio] || [];
-
-        ubicacion.innerHTML = `
-            <option value="">Selecciona una ubicación</option>
-            ${opciones.map(nombre => `
-                <option value="${escaparHTML(nombre)}">
-                    ${escaparHTML(nombre)}
-                </option>
-            `).join("")}
-        `;
-        return;
-    }
-
-    if (event.target.id === "editGeneralFiles") {
-        const archivos = event.target.files;
-
-        if (!archivos.length) return;
-
-        try {
-            const actuales = edicionActual.fotografias.length +
-                edicionActual.nuevasFotografias.length;
-
-            const nuevas = await prepararFotografias(archivos, actuales);
-
-            edicionActual.nuevasFotografias.push(...nuevas);
-            renderizarFotosEdicion();
-
-        } catch (error) {
-            window.alert(error.message);
+        if (edicionActual) {
+            cancelarEdicion();
+        } else {
+            cerrarPanel();
         }
-
-        event.target.value = "";
-        return;
-    }
-
-    if (event.target.id === "editSealFile") {
-        const archivo = event.target.files[0];
-
-        if (!archivo) return;
-
-        try {
-            const [foto] = await prepararFotografias([archivo], 0);
-            edicionActual.nuevoSello = foto;
-            renderizarFotosEdicion();
-
-        } catch (error) {
-            window.alert(error.message);
-        }
-
-        event.target.value = "";
-    }
-});
-
-panelDetalle.addEventListener("submit", event => {
-    if (event.target.id !== "editContainerForm") return;
-
-    guardarEdicion(event).catch(error => {
-        console.error("Error al guardar edición:", error);
-        window.alert(error.message);
     });
-});
 
+    panelDetalle.addEventListener("click", event => {
+        const botonCerrar = event.target.closest("[data-close-detail]");
+        const botonCancelar = event.target.closest("[data-cancel-edit]");
+        const botonQuitarFoto = event.target.closest("[data-remove-general]");
+        const botonQuitarSello = event.target.closest("[data-remove-seal]");
+        const botonEditar = event.target.closest("[data-edit]");
+        const botonAmpliar = event.target.closest("[data-zoom]");
+        const imagenDetalle = !edicionActual &&
+            event.target.closest(".detail-photo-item img");
+
+        // Clic en el fondo oscuro: cierra la consulta (no la edición,
+        // para no perder cambios por accidente)
+        if (event.target === panelDetalle) {
+            if (!edicionActual) cerrarPanel();
+            return;
+        }
+
+        if (botonCancelar) {
+            cancelarEdicion();
+            return;
+        }
+
+        if (botonCerrar) {
+            cerrarPanel();
+            return;
+        }
+
+        // "Editar" dentro de la consulta
+        if (botonEditar) {
+            mostrarEditor(botonEditar.dataset.edit, "detalle").catch(error => {
+                console.error("Error al abrir editor:", error);
+                window.alert(error.message);
+            });
+            return;
+        }
+
+        // Ampliar fotografía (botón o clic sobre la imagen)
+        if (botonAmpliar || imagenDetalle) {
+            const imagen = imagenDetalle ||
+                botonAmpliar
+                    .closest(".detail-photo-item")
+                    ?.querySelector("img");
+
+            if (imagen) ampliarFoto(imagen.src, imagen.alt);
+            return;
+        }
+
+        if (botonQuitarFoto && edicionActual) {
+            const [origen, indiceTexto] = botonQuitarFoto.dataset.removeGeneral.split(":");
+            const indice = Number(indiceTexto);
+
+            if (origen === "existente") {
+                edicionActual.fotografias.splice(indice, 1);
+            } else if (origen === "nueva") {
+                edicionActual.nuevasFotografias.splice(indice, 1);
+            }
+
+            renderizarFotosEdicion();
+            return;
+        }
+
+        if (botonQuitarSello && edicionActual) {
+            edicionActual.sello = null;
+            edicionActual.nuevoSello = null;
+            renderizarFotosEdicion();
+        }
+    });
+
+    panelDetalle.addEventListener("change", async event => {
+        if (!edicionActual) return;
+
+        if (event.target.id === "editYard") {
+            const patio = event.target.value;
+            const ubicacion = $("#editLocation");
+            const opciones = UBICACIONES_EDICION[patio] || [];
+
+            ubicacion.innerHTML = `
+                <option value="">Selecciona una ubicación</option>
+                ${opciones.map(nombre => `
+                    <option value="${escaparHTML(nombre)}">
+                        ${escaparHTML(nombre)}
+                    </option>
+                `).join("")}
+            `;
+            return;
+        }
+
+        if (event.target.id === "editGeneralFiles") {
+            const archivos = event.target.files;
+
+            if (!archivos.length) return;
+
+            try {
+                const actuales = edicionActual.fotografias.length +
+                    edicionActual.nuevasFotografias.length;
+
+                const nuevas = await prepararFotografias(archivos, actuales);
+
+                edicionActual.nuevasFotografias.push(...nuevas);
+                renderizarFotosEdicion();
+
+            } catch (error) {
+                window.alert(error.message);
+            }
+
+            event.target.value = "";
+            return;
+        }
+
+        if (event.target.id === "editSealFile") {
+            const archivo = event.target.files[0];
+
+            if (!archivo) return;
+
+            try {
+                const [foto] = await prepararFotografias([archivo], 0);
+                edicionActual.nuevoSello = foto;
+                renderizarFotosEdicion();
+
+            } catch (error) {
+                window.alert(error.message);
+            }
+
+            event.target.value = "";
+        }
+    });
+
+    panelDetalle.addEventListener("submit", event => {
+        if (event.target.id !== "editContainerForm") return;
+
+        guardarEdicion(event).catch(error => {
+            console.error("Error al guardar edición:", error);
+            window.alert(error.message);
+        });
+    });
 }
